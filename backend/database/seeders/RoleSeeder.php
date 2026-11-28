@@ -16,7 +16,7 @@ class RoleSeeder extends Seeder
         $roles = [
             ['name'=>'CREATOR', 'description'=>'Content creator role.', 'permision'=>'creator'],
             ['name'=>'BRAND', 'description'=>'Brand manager role.', 'permision'=>'brand'],
-            ['name'=>'STAFF(ADMIN)', 'description'=>'Talanta Connect Staff role.', 'permision'=>'staff'],
+            ['name'=>'STAFF', 'description'=>'Talanta Connect Staff role.', 'permision'=>'staff'],
             ['name'=>'ADMINISTRATOR', 'description'=>'Talanta Connect Admin role.', 'permision'=>'admin'],
         ];
 

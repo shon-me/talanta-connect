@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Brand;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class BrandController extends Controller
 {
@@ -12,15 +14,9 @@ class BrandController extends Controller
      */
     public function index()
     {
-        //
-    }
+        Gate::authorize('viewAny', Brand::class);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return Brand::all();
     }
 
     /**
@@ -28,7 +24,13 @@ class BrandController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $data = $request->validate([
+            'bio' => ['nullable', 'string']
+        ]);
+
+        $brand = Brand::create($data);
+
+        return response()->json($brand, 201);
     }
 
     /**
@@ -36,15 +38,9 @@ class BrandController extends Controller
      */
     public function show(Brand $brand)
     {
-        //
-    }
+        Gate::authorize('view', $brand);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Brand $brand)
-    {
-        //
+        return $brand;
     }
 
     /**
@@ -52,7 +48,15 @@ class BrandController extends Controller
      */
     public function update(Request $request, Brand $brand)
     {
-        //
+        Gate::authorize('update', $brand);
+
+        $data = $request->validate([
+            'bio' => ['nullable', 'string']
+        ]);
+
+        $brand = Brand::update($data);
+
+        return $brand;
     }
 
     /**
@@ -60,6 +64,12 @@ class BrandController extends Controller
      */
     public function destroy(Brand $brand)
     {
-        //
+        try {
+            $brand->delete();
+        } catch (QueryException $e) {
+            return response()->json(['message' => 'This role is still assigned to users.'], 409);
+        }
+
+        return response()->noContent();
     }
 }

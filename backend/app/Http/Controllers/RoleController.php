@@ -2,109 +2,69 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\Role;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
 {
-    public function createRole(Request $request)
+    public function index()
     {
-        $request->validate([
-            'name' => 'required|string|unique:roles,name',
-            'description' => 'string|max:1000',
-            'permision' => 'required|string|unique:roles,permision'
+        Gate::authorize('viewAny', Role::class);
+
+        return Role::all();
+    }
+
+    public function store(Request $request)
+    {
+        Gate::authorize('create', Role::class);
+
+        $data = $request->validate([
+            'name'        => ['required', 'string', 'max:100', 'unique:roles,name'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'permision'   => ['required', 'string', 'unique:roles,permision'],
         ]);
 
-        $role = new Role();
-        $role->name = $request->name;
-        $role->description = $request->description;
-        $role->permision = $request->permision;
+        $role = Role::create($data);
 
-        try {
-            $role->save();
-            return response()->json([
-                'message' => 'Role saved succesfully.'
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to save.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        return response()->json($role, 201);
     }
 
-    public function readRoles()
+    public function show(Role $role)
     {
-        try {
-            $roles = Role::all();
-            return response()->json([
-                'roles' => $roles
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to fetch.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        Gate::authorize('view', $role);
+
+        return $role;
     }
 
-    public function readRole($id)
+    public function update(Request $request, Role $role)
     {
-        try {
-            $role = Role::where('id',$id)->first();
-            return response()->json([
-                'role' => $role
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to fetch.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
+        Gate::authorize('update', $role);
 
-    public function updateRole(Request $request, $id)
-    {
-        $request->validate([
-            'name'=>'required|string',
-            'description'=>'string|max:1000',
-            'permision'=>'required|string'
+        $data = $request->validate([
+            'name'        => ['sometimes', 'required', 'string', 'max:100', Rule::unique('roles', 'name')->ignore($role->id)],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'permision'   => ['sometimes', 'required', 'string', Rule::unique('roles', 'permision')->ignore($role->id)],
         ]);
 
-        $role = Role::where('id',$id)->first();
-        $role->name = $request -> name;
-        $role->description = $request -> description;
-        $role->permision = $request -> permision;
+        $role->update($data);
+
+        return $role;
+    }
+
+    public function destroy(Role $role)
+    {
+        Gate::authorize('delete', $role);
 
         try {
-            $role->save();
-            return response()->json([
-                'message'=>'Updated successfully.',
-            ],200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message'=>'Failed to update.',
-                'error'=>$e->getMessage()
-            ],500);
+            $role->delete();
+        } catch (QueryException $e) {
+            return response()->json(['message' => 'This role is still assigned to users.'], 409);
         }
-    }
 
-    public function deleteRole($id)
-    {
-        try{
-            $role = Role::where('id',$id)->first();
-            if ($role) {
-                $role->delete();
-                return response()->json('Record deleted successfully.');
-            } else {
-                return response()->json('Record was not found.');
-            }
-        } catch(\Exception $e) {
-            return response()->json([
-                'message'=>'Failed to delete.',
-                'error'=>$e->getMessage()
-            ],500);
-        }
+        return response()->noContent();
     }
-
 }

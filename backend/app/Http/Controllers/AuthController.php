@@ -41,13 +41,15 @@ class AuthController extends Controller
             $user->notify(new VerifyEmailNotification($signedUrl));
 
             return response()->json([
-                'message' => 'A verification link has been sent to your email.'
-            ],200);
+                'message' => 'A verification link has been sent to your email.',
+                'user' => $user,
+                'statusCode' => 201
+            ], 200);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Failed to register.',
                 'error' => $e->getMessage()
-            ],500);
+            ], 500);
         }
     }
 
@@ -60,27 +62,32 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if(!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json([
                 'message' => 'Invalid credentials.'
-            ],400);
+            ], 400);
         }
 
-        if(!$user->is_active) {
+        if (!$user->is_active) {
             return response()->json([
                 'message' => 'Your account is not activated, please verify your email.'
-            ],401);
+            ], 401);
         }
 
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([
             'message' => 'Login successful.',
-            'user' => $user,
-            'role' => $user->role(),
-            'permissions' => $user->permissions(),
-            'token' => $token
-            ],205);
+            'user' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'user_image' => $user->user_image,
+                'role' => $user->role->name,
+            ],
+            'active' => $user->is_active,
+            'permission' => $user->role->permision,
+            'token' => $token,
+        ], 200);
     }
 
     public function logout(Request $request)
@@ -89,21 +96,27 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Logout successful.'
-        ],205);
+        ], 205);
     }
 
-    public function userInfo() 
+    public function userInfo(Request $request)
     {
-        try{
+        try {
             $user = Auth::user();
             return response()->json([
-                'user' => $user
-            ],200);
+                'user' => [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role->name,
+                ],
+                'permission' => $user->role->permision,
+                'active' => $user->is_active,
+            ], 200);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Error fetching record.',
                 'error' => $e->getMessage()
-            ],404);
+            ], 404);
         }
     }
 }

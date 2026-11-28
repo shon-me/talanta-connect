@@ -41,7 +41,7 @@ class UserSeeder extends Seeder
                 'password' => '123456789',
                 'user_image' => 'user-images/'.$fileName,
                 'is_active' => '1',
-                'role_name' => 'STAFF(ADMIN)',
+                'role_name' => 'STAFF',
                 'email_verified_at' => now()
             ],
         ];

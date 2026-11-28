@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\BrandCategory;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class BrandCategoryController extends Controller
 {
@@ -12,15 +14,7 @@ class BrandCategoryController extends Controller
      */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return BrandCategory::all();
     }
 
     /**
@@ -28,7 +22,15 @@ class BrandCategoryController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        Gate::authorize('create', BrandCategory::class);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100']
+        ]);
+
+        $brandCategory = BrandCategory::create($data);
+
+        return response()->json($brandCategory, 201);
     }
 
     /**
@@ -36,15 +38,7 @@ class BrandCategoryController extends Controller
      */
     public function show(BrandCategory $brandCategory)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(BrandCategory $brandCategory)
-    {
-        //
+        return $brandCategory;
     }
 
     /**
@@ -52,7 +46,15 @@ class BrandCategoryController extends Controller
      */
     public function update(Request $request, BrandCategory $brandCategory)
     {
-        //
+        Gate::authorize('update', BrandCategory::class);
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:100']
+        ]);
+
+        $brandCategory = BrandCategory::update($data);
+
+        return $brandCategory;
     }
 
     /**
@@ -60,6 +62,14 @@ class BrandCategoryController extends Controller
      */
     public function destroy(BrandCategory $brandCategory)
     {
-        //
+        Gate::authorize('delete', BrandCategory::class);
+
+        try {
+            $brandCategory->delete();
+        } catch (QueryException $e) {
+            return response()->json($e->getMessage(), 409);
+        }
+
+        return response()->noContent();
     }
 }

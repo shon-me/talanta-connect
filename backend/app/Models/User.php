@@ -22,7 +22,9 @@ class User extends Authenticatable
         "password",
         "user_image",
         "is_active",
-        "role_id"
+        "role_id",
+        "phone_number",
+        "address"
     ];
 
     protected $hidden = [
@@ -48,7 +50,7 @@ class User extends Authenticatable
     {
         return [
             'admin' => $this->role?->name === 'ADMINISTRATOR',
-            'adminStaff' => $this->role?->name === 'STAFF(ADMIN)',
+            'staff' => $this->role?->name === 'STAFF',
             'creator' => $this->role?->name === 'CREATOR',
             'brand' => $this->role?->name === 'BRAND'
         ];

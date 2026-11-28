@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\CreatorCategory;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CreatorCategoryController extends Controller
 {
@@ -12,15 +14,7 @@ class CreatorCategoryController extends Controller
      */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return CreatorCategory::all();
     }
 
     /**
@@ -28,7 +22,15 @@ class CreatorCategoryController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        Gate::authorize('create', CreatorCategory::class);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100']
+        ]);
+  
+        $creatorCategory = CreatorCategory::create($data);
+
+        return response()->json($creatorCategory, 201);
     }
 
     /**
@@ -36,15 +38,7 @@ class CreatorCategoryController extends Controller
      */
     public function show(CreatorCategory $creatorCategory)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(CreatorCategory $creatorCategory)
-    {
-        //
+        return $creatorCategory;
     }
 
     /**
@@ -52,7 +46,15 @@ class CreatorCategoryController extends Controller
      */
     public function update(Request $request, CreatorCategory $creatorCategory)
     {
-        //
+        Gate::authorize('update', CreatorCategory::class);
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:100']
+        ]);
+
+        $creatorCategory = CreatorCategory::update($data);
+
+        return $creatorCategory;
     }
 
     /**
@@ -60,6 +62,14 @@ class CreatorCategoryController extends Controller
      */
     public function destroy(CreatorCategory $creatorCategory)
     {
-        //
+        Gate::authorize('delete', CreatorCategory::class);
+
+        try {
+            $creatorCategory->delete();
+        } catch (QueryException $e) {
+            return response()->json($e->getMessage(), 409);
+        }
+
+        return response()->noContent();
     }
 }

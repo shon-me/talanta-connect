@@ -20,22 +20,24 @@ Route::post('/email/resend', [ResendVerificationController::class, 'resend'])
     ->middleware('throttle:6,1');
 
 //protected routes.(can be accessed only when logged in);
-Route::middleware('auth:sanctum')->group(function () {
-    Route::get('me', [AuthController::class, 'userInfo']);
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    Route::get('/me', [AuthController::class, 'userInfo']);
     Route::post('/logout-user', [AuthController::class, 'logout']);
 
     //Added security for only admin to be able to perform these tasks.
-    Route::middleware('check.admin')->group(function () {
-        Route::get('/read-roles', [RoleController::class, 'readRoles']);
-        Route::get('/read-role/{id}', [RoleController::class, 'readRole']);
-        Route::post('/create-role', [RoleController::class, 'createRole']);
-        Route::post('/update-role/{id}', [RoleController::class, 'updateRole']);
-        Route::delete('/delete-role/{id}', [RoleController::class, 'deleteRole']);
-    });
+    Route::middleware('role:admin')->group(function () {});
 
-    Route::post('/create-user', [UserController::class, 'createUser']);
-    Route::get('/read-users', [UserController::class, 'readAll']);
-    Route::get('/read-user/{id}', [UserController::class, 'readUser']);
-    Route::post('/update-user/{id}', [UserController::class, 'updateUser']);
-    Route::delete('/delete-user/{id}', [UserController::class, 'deleteUser']);
+    //Added security for only admin(Staff) to be able to perform these tasks.
+    Route::middleware('role:staff')->group(function () {});
+
+    //Added security for only brands to be able to perform these tasks.
+    Route::middleware('role:brand')->group(function () {});
+
+    //Added security for only creators to be able to perform these tasks.
+    Route::middleware('role:creator')->group(function () {});
+
+    Route::apiResource('roles', RoleController::class);
+
+    Route::apiResource('users', UserController::class);
+    Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate']);
 });

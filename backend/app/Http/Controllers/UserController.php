@@ -2,135 +2,113 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    public function createUser(Request $request)
+    public function index()
     {
-        $request->validate([
-            'name' => 'required|string',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:8|confirmed',
-            'user_image' => 'image|mimes:jpg,png,jpeg|max:2048',
-            'role_id' => 'required|integer|exists:roles,id'
+        Gate::authorize('viewAny', User::class);
+
+        return User::with('role')->paginate(20);
+    }
+
+    // POST /api/users
+    public function store(Request $request)
+    {
+        Gate::authorize('create', User::class);
+
+        $data = $request->validate([
+            'name'       => ['required', 'string', 'max:100'],
+            'email'      => ['required', 'email', 'unique:users,email'],
+            'password'   => ['required', 'min:8', 'confirmed'],
+            'user_image' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
+            'role_id'    => ['required', 'integer', 'exists:roles,id'],
+            'phone_number' => ['nullable', 'string', 'max:10'],
+            'address' => ['nullable', 'string']
         ]);
 
-        $user = new User();
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->password = Hash::make($request->password);
-        $user->role_id = $request->role_id;
-
         if ($request->hasFile('user_image')) {
-            $filename = $request->file('user_image')->store('user-images', 'public');
-        } else {
-            $filename = null;
+            $data['user_image'] = $request->file('user_image')->store('user-images', 'public');
         }
 
-        $user->user_image = $filename;
+        $user = User::create($data);
 
-        try {
-            $user->save();
-
-            return response()->json([
-                'message' => 'Record saved successfully.',
-                'user' => $user
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to save record.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        return response()->json($user->load('role'), 201);
     }
 
-    public function readAll()
+    // GET /api/users/{user}
+    public function show(User $user)
     {
-        try {
-            $user = User::with('role')->get();
-            return response()->json([
-                'user' => $user
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to fetch.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        Gate::authorize('view', $user);
+
+        return $user->load('role');
     }
 
-    public function readUser($id)
+    // PUT or PATCH /api/users/{user}
+    public function update(Request $request, User $user)
     {
-        try {
-            $user = User::with('role')->where('id', $id)->first();
-            return response()->json([
-                'user' => $user
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to fetch.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
+        Gate::authorize('update', $user);
 
-    public function updateUser(Request $request, $id)
-    {
-        $request->validate([
-            'name' => 'required|string',
-            'email' => 'required|email',
-            'password' => 'required|min:8|confirmed',
-            'user_image' => 'image|mimes:jpg,png,jpeg|max:2048',
-            'role_id' => 'required|integer|exists:roles,id'
+        $data = $request->validate([
+            'name'       => ['sometimes', 'string', 'max:100'],
+            'email'      => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'password'   => ['nullable', 'min:8', 'confirmed'],
+            'user_image' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
+            'role_id'    => ['sometimes', 'integer', 'exists:roles,id'],
+            'phone_number' => ['nullable', 'string', 'max:10'],
+            'address' => ['nullable', 'string']
         ]);
 
-        $user = User::where('id', $id)->first();
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->password = Hash::make($request->password);
-        $user->role_id = $request->role_id;
+        // Only Admins can change the roles.
+        if (! $request->user()->permissions()['admin']) {
+            unset($data['role_id']);
+        }
+
+        // an empty password field means "keep the current one"
+        if (empty($data['password'])) {
+            unset($data['password']);
+        }
 
         if ($request->hasFile('user_image')) {
-            $filename = $request->file('user_image')->store('user-images', 'public');
-        } else {
-            $filename = null;
-        }
-
-        $user->user_image = $filename;
-
-        try {
-            $user->save();
-
-            return response()->json([
-                'message' => 'Record updated successfully.',
-                'user' => $user
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to update record.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    public function deleteUser($id)
-    {
-        try {
-            $user = User::where('id', $id)->first();
-            if ($user) {
-                $user->delete();
-                return response()->json(['Record deleted successfuly.'], 200);
-            } else {
-                return response()->json(['Record not found.'], 404);
+            if ($user->user_image) {
+                Storage::disk('public')->delete($user->user_image);
             }
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to delete.',
-                'error' => $e->getMessage()
-            ], 500);
+            $data['user_image'] = $request->file('user_image')->store('user-images', 'public');
         }
+
+        $user->update($data);
+
+        return $user->load('role');
+    }
+
+    // DELETE /api/users/{user}
+    public function destroy(User $user)
+    {
+        Gate::authorize('delete', $user);
+
+        try {
+            $user->delete();
+        } catch (QueryException $e) {
+            return response()->json(['message' => 'User has linked records. Deactivate instead.'], 409);
+        }
+
+        return response()->noContent();
+    }
+
+    // PATCH /api/users/{user}/deactivate
+    public function deactivate(User $user)
+    {
+        Gate::authorize('deactivate', $user);
+
+        $user->update(['is_active' => false]);
+
+        return $user;
     }
 }

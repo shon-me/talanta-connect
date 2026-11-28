@@ -13,7 +13,9 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->string('user_image')->nullable();
-            $table->boolean('is_active')->nullable();
+            $table->boolean('is_active')->default(false);
+            $table->string('phone_number', 10)->nullable();
+            $table->string('address')->nullable();
             $table->foreignId('role_id')->constrained('roles')->restrictOnDelete()->restrictOnUpdate();
         });
     }
@@ -25,7 +27,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropForeign(['role_id']);
-            $table->dropColumn(['role_id', 'is_active', 'role_id']);
+            $table->dropColumn(['user_image','role_id', 'is_active', 'phone_number', 'address', 'role_id']);
         });
     }
 };

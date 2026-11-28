@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Creator;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CreatorController extends Controller
 {
@@ -12,15 +14,9 @@ class CreatorController extends Controller
      */
     public function index()
     {
-        //
-    }
+        Gate::authorize('viewAny', Creator::class);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return Creator::all();
     }
 
     /**
@@ -28,7 +24,13 @@ class CreatorController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $data = $request->validate([
+            'bio' => ['nullable', 'string']
+        ]);
+
+        $creator = Creator::create($data);
+
+        return response()->json($creator, 201);
     }
 
     /**
@@ -36,15 +38,9 @@ class CreatorController extends Controller
      */
     public function show(Creator $creator)
     {
-        //
-    }
+        Gate::authorize('view', $creator);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Creator $creator)
-    {
-        //
+        return $creator;
     }
 
     /**
@@ -52,7 +48,15 @@ class CreatorController extends Controller
      */
     public function update(Request $request, Creator $creator)
     {
-        //
+        Gate::authorize('update', $creator);
+
+        $data = $request->validate([
+            'bio' => ['nullable', 'string']
+        ]);
+
+        $creator = Creator::create($data);
+
+        return $creator;
     }
 
     /**
@@ -60,6 +64,12 @@ class CreatorController extends Controller
      */
     public function destroy(Creator $creator)
     {
-        //
+        try {
+            $creator->delete();
+        } catch (QueryException $e) {
+            return response()->json(['message' => 'This role is still assigned to users.'], 409);
+        }
+
+        return response()->noContent();
     }
 }
