@@ -3,20 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Models\Brand;
+use App\Services\BrandSearchQuery;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class BrandController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request, BrandSearchQuery $brandSearchQuery): LengthAwarePaginator
     {
         Gate::authorize('viewAny', Brand::class);
 
-        return Brand::all();
+        $filters = $request->validate([
+            'search' => ['sometimes', 'string', 'max:200'],
+            'category_id' => ['sometimes', 'integer', Rule::exists('brand_categories', 'id')],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $perPage = $filters['per_page'] ?? 15;
+        unset($filters['per_page']);
+
+        return $brandSearchQuery->query($filters)->paginate($perPage);
     }
 
     /**
@@ -25,7 +36,7 @@ class BrandController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'bio' => ['nullable', 'string']
+            'bio' => ['nullable', 'string'],
         ]);
 
         $brand = Brand::create($data);
@@ -51,7 +62,7 @@ class BrandController extends Controller
         Gate::authorize('update', $brand);
 
         $data = $request->validate([
-            'bio' => ['nullable', 'string']
+            'bio' => ['nullable', 'string'],
         ]);
 
         $brand = Brand::update($data);

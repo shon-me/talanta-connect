@@ -3,24 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\HeroSlide;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class HeroSlideController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return HeroSlide::all();
     }
 
     /**
@@ -28,7 +20,33 @@ class HeroSlideController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        Gate::authorize('create', User::class);
+
+        $data = $request->validate([
+            'video_path' => [
+                'nullable',
+                'file',
+                'mimetypes:video/mp4,video/webm,video/quicktime',
+                'max:51200',
+            ],
+            'poster_path' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
+            'title' => ['required', 'string', 'max:150'],
+            'subtitle' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['required', 'integer'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        if ($request->hasFile('video_path')) {
+            $data['video_path'] = $request->file('video_path')->store('carousel-videos', 'public');
+        }
+
+        if ($request->hasFile('poster_path')) {
+            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', 'public');
+        }
+
+        $heroSlide = HeroSlide::create($data);
+
+        return response()->json($heroSlide, 201);
     }
 
     /**
@@ -36,15 +54,7 @@ class HeroSlideController extends Controller
      */
     public function show(HeroSlide $heroSlide)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(HeroSlide $heroSlide)
-    {
-        //
+        return $heroSlide;
     }
 
     /**
@@ -52,7 +62,33 @@ class HeroSlideController extends Controller
      */
     public function update(Request $request, HeroSlide $heroSlide)
     {
-        //
+        Gate::authorize('update', User::class);
+
+        $data = $request->validate([
+            'video_path' => [
+                'nullable',
+                'file',
+                'mimetypes:video/mp4,video/webm,video/quicktime',
+                'max:51200',
+            ],
+            'poster_path' => ['nullable', 'image', 'mimes:jpg,png,jpeg', 'max:2048'],
+            'title' => ['sometimes', 'string', 'max:150'],
+            'subtitle' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['required', 'integer'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        if ($request->hasFile('video_path')) {
+            $data['video_path'] = $request->file('video_path')->store('carousel-videos', 'public');
+        }
+
+        if ($request->hasFile('poster_path')) {
+            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', 'public');
+        }
+
+        $heroSlide = HeroSlide::update($data);
+
+        return response()->json($heroSlide, 200);
     }
 
     /**
@@ -60,6 +96,22 @@ class HeroSlideController extends Controller
      */
     public function destroy(HeroSlide $heroSlide)
     {
-        //
+        Gate::authorize('delete', User::class);
+
+        try {
+            if ($heroSlide->video_path && Storage::disk('public')->exists($heroSlide->video_path)) {
+                Storage::disk('public')->delete($heroSlide->video_path);
+            }
+
+            if ($heroSlide->poster_path && Storage::disk('public')->exists($heroSlide->poster_path)) {
+                Storage::disk('public')->delete($heroSlide->poster_path);
+            }
+
+            $heroSlide->delete();
+        } catch (\Exception $e) {
+            return response()->json($e->getMessage(), 500);
+        }
+
+        return response()->noContent();
     }
 }

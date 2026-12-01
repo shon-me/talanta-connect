@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
+use App\Models\Creator;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
 
@@ -17,24 +20,40 @@ class AuthController extends Controller
             'name' => 'required|string',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|min:8|confirmed',
-            'role_id' => 'required|integer|exists:roles,id'
+            'role_id' => 'required|integer|exists:roles,id',
         ]);
 
-        $user = new User();
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->password = Hash::make($request->password);
-        $user->role_id = $request->role_id;
-
         try {
-            $user->save();
+            $user = DB::transaction(function () use ($request) {
+                $user = new User;
+                $user->name = $request->name;
+                $user->email = $request->email;
+                $user->password = Hash::make($request->password);
+                $user->role_id = $request->role_id;
+                $user->save();
+
+                match ($user->role->name) {
+                    'BRAND' => Brand::create(['user_id' => $user->id]),
+
+                    'CREATOR' => tap(Creator::create(['user_id' => $user->id]), function (Creator $creator) {
+                        $creator->wallets()->create([
+                            'currency' => 'KSH',
+                            'balance' => 0,
+                        ]);
+                    }),
+
+                    default => null,
+                };
+
+                return $user;
+            });
 
             $signedUrl = URL::temporarySignedRoute(
                 'verification.verify',
                 now()->addMinutes(60),
                 [
                     'id' => $user->id,
-                    'hash' => sha1($user->email)
+                    'hash' => sha1($user->email),
                 ]
             );
 
@@ -43,12 +62,12 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'A verification link has been sent to your email.',
                 'user' => $user,
-                'statusCode' => 201
+                'statusCode' => 201,
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Failed to register.',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -62,15 +81,15 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json([
-                'message' => 'Invalid credentials.'
+                'message' => 'Invalid credentials.',
             ], 400);
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             return response()->json([
-                'message' => 'Your account is not activated, please verify your email.'
+                'message' => 'Your account is not activated, please verify your email.',
             ], 401);
         }
 
@@ -86,6 +105,7 @@ class AuthController extends Controller
             ],
             'active' => $user->is_active,
             'permission' => $user->role->permision,
+            'statusCode' => 200,
             'token' => $token,
         ], 200);
     }
@@ -95,7 +115,7 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([
-            'message' => 'Logout successful.'
+            'message' => 'Logout successful.',
         ], 205);
     }
 
@@ -103,6 +123,7 @@ class AuthController extends Controller
     {
         try {
             $user = Auth::user();
+
             return response()->json([
                 'user' => [
                     'name' => $user->name,
@@ -115,7 +136,7 @@ class AuthController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Error fetching record.',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 404);
         }
     }

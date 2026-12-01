@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\CallToAction;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CallToActionController extends Controller
 {
@@ -12,15 +14,7 @@ class CallToActionController extends Controller
      */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return CallToAction::all();
     }
 
     /**
@@ -28,7 +22,17 @@ class CallToActionController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        Gate::Authorize('create', User::class);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $callToAction = CallToAction::create($data);
+
+        return response()->json($callToAction, 201);
     }
 
     /**
@@ -36,15 +40,7 @@ class CallToActionController extends Controller
      */
     public function show(CallToAction $callToAction)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(CallToAction $callToAction)
-    {
-        //
+        return $callToAction;
     }
 
     /**
@@ -52,7 +48,17 @@ class CallToActionController extends Controller
      */
     public function update(Request $request, CallToAction $callToAction)
     {
-        //
+        Gate::Authorize('update', User::class);
+
+        $data = $request->validate([
+            'title' => ['sometimes', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $callToAction = CallToAction::update($data);
+
+        return response()->json($callToAction, 200);
     }
 
     /**
@@ -60,6 +66,14 @@ class CallToActionController extends Controller
      */
     public function destroy(CallToAction $callToAction)
     {
-        //
+        Gate::Authorize('delete', User::class);
+
+        try {
+            $callToAction->delete();
+        } catch (\Exception $e) {
+            return response()->json($e->getMessage(), 500);
+        }
+
+        return response()->noContent();
     }
 }

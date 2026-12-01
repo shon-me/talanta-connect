@@ -12,8 +12,16 @@ class WithdrawMethod extends Model
         'creator_id',
         'type',
         'details',
-        'is_default'
+        'is_default',
     ];
+
+    public function casts(): array
+    {
+        return [
+            'details' => 'json',
+            'is_default' => 'boolean',
+        ];
+    }
 
     public function creator(): BelongsTo
     {

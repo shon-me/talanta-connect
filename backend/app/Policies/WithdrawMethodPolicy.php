@@ -4,16 +4,15 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Models\WithdrawMethod;
-use Illuminate\Auth\Access\Response;
 
 class WithdrawMethodPolicy
 {
     /**
      * Determine whether the user can view any models.
      */
-    public function viewAny(User $user, WithdrawMethod $withdrawMethod): bool
+    public function viewAny(User $user): bool
     {
-        return $user->id == $withdrawMethod->creator->user_id;
+        return $user->role?->name === 'CREATOR' && $user->creator !== null;
     }
 
     /**
@@ -27,9 +26,9 @@ class WithdrawMethodPolicy
     /**
      * Determine whether the user can create models.
      */
-    public function create(User $user, WithdrawMethod $withdrawMethod): bool
+    public function create(User $user): bool
     {
-        return $user->id == $withdrawMethod->creator->user_id;
+        return $user->role?->name === 'CREATOR' && $user->creator !== null;
     }
 
     /**

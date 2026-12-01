@@ -4,18 +4,26 @@ namespace App\Policies;
 
 use App\Models\Campaing;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class CampaingPolicy
 {
+    public function viewAny(User $user): bool
+    {
+        return in_array($user->role?->name, ['BRAND', 'STAFF', 'ADMINISTRATOR'], true);
+    }
+
+    public function view(User $user, Campaing $campaing): bool
+    {
+        return in_array($user->role?->name, ['STAFF', 'ADMINISTRATOR'], true)
+            || $user->brand?->id === $campaing->brand_id;
+    }
 
     /**
      * Determine whether the user can create models.
      */
     public function create(User $user): bool
     {
-        $p = $user->permissions();
-        return $p['brand'] && $user->brand !== null;
+        return $user->permissions()['brand'] && $user->brand !== null;
     }
 
     /**
@@ -23,8 +31,7 @@ class CampaingPolicy
      */
     public function update(User $user, Campaing $campaing): bool
     {
-        $p = $user->permissions();
-        return $p['brand'] || $p['admin'] || $user->brand->id == $campaing->brand_id;
+        return $user->permissions()['admin'] || $user->brand?->id === $campaing->brand_id;
     }
 
     /**
@@ -32,8 +39,8 @@ class CampaingPolicy
      */
     public function delete(User $user, Campaing $campaing): bool
     {
-        $p = $user->permissions();
-        return $p['staff'] || $user-> brand->id == $campaing->brand_id;
+        return $user->permissions()['staff']
+            || $user->permissions()['admin']
+            || $user->brand?->id === $campaing->brand_id;
     }
-
 }

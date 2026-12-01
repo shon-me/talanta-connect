@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\Transaction;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class TransactionPolicy
 {
@@ -13,12 +12,17 @@ class TransactionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return in_array($user->role?->name, ['ADMINISTRATOR', 'STAFF', 'BRAND', 'CREATOR'], true);
     }
 
     public function view(User $user, Transaction $transaction): bool
     {
-        return $user->id == $transaction->wallet->creator->user_id || $user->id == $transaction->brand->user_id;
+        if (in_array($user->role?->name, ['ADMINISTRATOR', 'STAFF'], true)) {
+            return true;
+        }
+
+        return $transaction->wallet?->creator?->user_id === $user->id
+            || $transaction->proposal?->brand?->user_id === $user->id;
     }
 
     /**
@@ -26,7 +30,7 @@ class TransactionPolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return in_array($user->role?->name, ['BRAND', 'CREATOR'], true);
     }
 
     /**
@@ -34,7 +38,7 @@ class TransactionPolicy
      */
     public function update(User $user, Transaction $transaction): bool
     {
-        return false;
+        return in_array($user->role?->name, ['ADMINISTRATOR', 'STAFF'], true);
     }
 
     /**

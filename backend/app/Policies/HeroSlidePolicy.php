@@ -4,26 +4,17 @@ namespace App\Policies;
 
 use App\Models\HeroSlide;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class HeroSlidePolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
-        $p = $user->permissions();
-        return $p['admin'] || $p['staff'];
+        return true;
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, HeroSlide $heroSlide): bool
     {
-        $p = $user->permissions();
-        return $p['admin'] && $user->role->name == 'admin';
+        return true;
     }
 
     /**
@@ -32,6 +23,7 @@ class HeroSlidePolicy
     public function create(User $user): bool
     {
         $p = $user->permissions();
+
         return $p['admin'] && $user->role->name == 'admin';
     }
 
@@ -41,6 +33,7 @@ class HeroSlidePolicy
     public function update(User $user, HeroSlide $heroSlide): bool
     {
         $p = $user->permissions();
+
         return $p['admin'] && $user->role->name == 'admin';
     }
 
@@ -50,6 +43,7 @@ class HeroSlidePolicy
     public function delete(User $user, HeroSlide $heroSlide): bool
     {
         $p = $user->permissions();
+
         return $p['admin'] && $user->role->name == 'admin';
     }
 

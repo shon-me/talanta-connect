@@ -5,20 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Override;
 
 class Wallet extends Model
 {
     protected $fillable = [
         'creator_id',
         'currency',
-        'balance'
+        'balance',
     ];
 
     public function casts(): array
     {
         return [
-            'balance' => 'integer'
+            'balance' => 'integer',
         ];
     }
 

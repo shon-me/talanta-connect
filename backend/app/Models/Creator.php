@@ -16,7 +16,7 @@ class Creator extends Model
 
     protected $fillable = [
         'user_id',
-        'bio'
+        'bio',
     ];
 
     public function uniqueIds(): array

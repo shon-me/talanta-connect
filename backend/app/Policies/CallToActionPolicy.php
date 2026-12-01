@@ -4,26 +4,17 @@ namespace App\Policies;
 
 use App\Models\CallToAction;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class CallToActionPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
-        $p = $user->permissions();
-        return $p['admin'] || $p['staff'];
+        return true;
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, CallToAction $callToAction): bool
     {
-        $p = $user->permissions();
-        return $p['admin'] && $user->role->name == 'admin';
+        return true;
     }
 
     /**
@@ -32,7 +23,8 @@ class CallToActionPolicy
     public function create(User $user): bool
     {
         $p = $user->permissions();
-        return $p['admin'] && $user->role->name == 'admin';
+
+        return $p['admin'];
     }
 
     /**
@@ -41,7 +33,8 @@ class CallToActionPolicy
     public function update(User $user, CallToAction $callToAction): bool
     {
         $p = $user->permissions();
-        return $p['admin'] && $user->role->name == 'admin';
+
+        return $p['admin'];
     }
 
     /**
@@ -50,7 +43,8 @@ class CallToActionPolicy
     public function delete(User $user, CallToAction $callToAction): bool
     {
         $p = $user->permissions();
-        return $p['admin'] && $user->role->name == 'admin';
+
+        return $p['admin'];
     }
 
     /**

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\FeaturedBrand;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class FeaturedBrandController extends Controller
 {
@@ -12,15 +15,7 @@ class FeaturedBrandController extends Controller
      */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return FeaturedBrand::all();
     }
 
     /**
@@ -28,7 +23,23 @@ class FeaturedBrandController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        Gate::Authorize('create', User::class);
+
+        $data = $request->validate([
+            'brand_id' => ['required', 'integer', 'exists:brands,id'],
+            'image_path' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'description' => ['nullable', 'string'],
+            'sort_order' => ['required', 'integer'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        if ($request->hasFile('image_path')) {
+            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', 'public');
+        }
+
+        $featuredBrand = FeaturedBrand::create($data);
+
+        return response()->json($featuredBrand, 201);
     }
 
     /**
@@ -36,15 +47,7 @@ class FeaturedBrandController extends Controller
      */
     public function show(FeaturedBrand $featuredBrand)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(FeaturedBrand $featuredBrand)
-    {
-        //
+        return $featuredBrand;
     }
 
     /**
@@ -52,7 +55,23 @@ class FeaturedBrandController extends Controller
      */
     public function update(Request $request, FeaturedBrand $featuredBrand)
     {
-        //
+        Gate::Authorize('update', User::class);
+
+        $data = $request->validate([
+            'brand_id' => ['somtimes', 'integer', 'exists:brands,id'],
+            'image_path' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'description' => ['nullable', 'string'],
+            'sort_order' => ['sometimes', 'integer'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        if ($request->hasFile('image_path')) {
+            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', 'public');
+        }
+
+        $featuredBrand = FeaturedBrand::update($data);
+
+        return response()->json($featuredBrand, 200);
     }
 
     /**
@@ -60,6 +79,18 @@ class FeaturedBrandController extends Controller
      */
     public function destroy(FeaturedBrand $featuredBrand)
     {
-        //
+        Gate::Authorize('delete', User::class);
+
+        try {
+            if ($featuredBrand->poster_path && Storage::disk('public')->exists($featuredBrand->image_path)) {
+                Storage::disk('public')->delete($featuredBrand->image_path);
+            }
+
+            $featuredBrand->delete();
+        } catch (\Exception $e) {
+            return response()->json($e->getMessage(), 500);
+        }
+
+        return response()->noContent();
     }
 }

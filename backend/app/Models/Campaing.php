@@ -13,6 +13,10 @@ class Campaing extends Model
 
     public const STATS = ['draft', 'active', 'closed'];
 
+    protected $attributes = [
+        'status' => 'draft',
+    ];
+
     protected $fillable = [
         'brand_id',
         'title',
@@ -34,7 +38,7 @@ class Campaing extends Model
     public function casts(): array
     {
         return [
-            'budget' => 'integer'
+            'budget' => 'integer',
         ];
     }
 

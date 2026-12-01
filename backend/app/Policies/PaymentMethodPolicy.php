@@ -4,16 +4,15 @@ namespace App\Policies;
 
 use App\Models\PaymentMethod;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class PaymentMethodPolicy
 {
     /**
      * Determine whether the user can view any models.
      */
-    public function viewAny(User $user, PaymentMethod $paymentMethod): bool
+    public function viewAny(User $user): bool
     {
-        return $user->id == $paymentMethod->brand->user_id;
+        return $user->role?->name === 'BRAND' && $user->brand !== null;
     }
 
     /**
@@ -27,9 +26,9 @@ class PaymentMethodPolicy
     /**
      * Determine whether the user can create models.
      */
-    public function create(User $user, PaymentMethod $paymentMethod): bool
+    public function create(User $user): bool
     {
-        return $user->id == $paymentMethod->brand->user_id;
+        return $user->role?->name === 'BRAND' && $user->brand !== null;
     }
 
     /**
@@ -47,7 +46,7 @@ class PaymentMethodPolicy
     {
         return $user->id == $paymentMethod->brand->user_id;
     }
-    
+
     public function restore(User $user, PaymentMethod $paymentMethod): bool
     {
         return false;

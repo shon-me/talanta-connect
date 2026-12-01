@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class CreatorCategory extends Model
 {
     protected $fillable = [
-        'name'
+        'name',
     ];
 
-    public function brands(): BelongsToMany
+    public function creators(): BelongsToMany
     {
         return $this->belongsToMany(
             Creator::class,

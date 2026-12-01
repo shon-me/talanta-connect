@@ -3,63 +3,40 @@
 namespace App\Http\Controllers;
 
 use App\Models\Wallet;
+use App\Services\WalletBalanceQuery;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class WalletController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request, WalletBalanceQuery $walletBalanceQuery): LengthAwarePaginator
     {
-        //
-    }
+        Gate::authorize('viewAny', Wallet::class);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        $wallets = $request->user()->creator->wallets()
+            ->latest('id')
+            ->paginate(max(1, min($request->integer('per_page', 15), 100)));
+
+        foreach ($wallets as $wallet) {
+            $wallet->setAttribute('available_balance', $walletBalanceQuery->available($wallet));
+        }
+
+        return $wallets;
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function show(Wallet $wallet, WalletBalanceQuery $walletBalanceQuery): Wallet
     {
-        //
-    }
+        Gate::authorize('view', $wallet);
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Wallet $wallet)
-    {
-        //
-    }
+        $wallet->setAttribute('available_balance', $walletBalanceQuery->available($wallet));
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Wallet $wallet)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Wallet $wallet)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Wallet $wallet)
-    {
-        //
+        return $wallet;
     }
 }

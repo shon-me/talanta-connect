@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -18,10 +17,11 @@ class UserSeeder extends Seeder
     {
         Storage::disk('public')->makeDirectory('user-images');
         $imageSource = database_path('seeders/img/apple-touch-icon.png');
+        $userImage = null;
 
         if (File::exists($imageSource)) {
-            $fileName = 'user_image' .time() . '.png';
-            Storage::disk('public')->put('user-images/' .$fileName, File::get($imageSource));
+            $userImage = 'user-images/seeded-user.png';
+            Storage::disk('public')->put($userImage, File::get($imageSource));
         }
 
         $users = [
@@ -29,20 +29,20 @@ class UserSeeder extends Seeder
                 'name' => 'ADMIN(Superuser)',
                 'email' => 'admintc@talanta.com',
                 'password' => '123456789',
-                'user_image' => 'user-images/'.$fileName,
+                'user_image' => $userImage,
                 'is_active' => '1',
                 'role_name' => 'ADMINISTRATOR',
-                'email_verified_at' => now()
+                'email_verified_at' => now(),
             ],
 
             [
                 'name' => 'ADMIN(Staff)',
                 'email' => 'adminStafftc@talanta.com',
                 'password' => '123456789',
-                'user_image' => 'user-images/'.$fileName,
+                'user_image' => $userImage,
                 'is_active' => '1',
                 'role_name' => 'STAFF',
-                'email_verified_at' => now()
+                'email_verified_at' => now(),
             ],
         ];
 
@@ -52,7 +52,7 @@ class UserSeeder extends Seeder
             if ($role) {
                 unset($userData['role_name']);
                 $userData['role_id'] = $role->id;
-                User::create($userData);
+                User::firstOrCreate(['email' => $userData['email']], $userData);
             }
         }
     }

@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\Creator;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class CreatorPolicy
 {
@@ -13,8 +12,7 @@ class CreatorPolicy
      */
     public function viewAny(User $user): bool
     {
-        $p = $user->permissions();
-        return $p['admin'] || $p['staff'];
+        return in_array($user->role?->name, ['ADMINISTRATOR', 'STAFF', 'BRAND', 'CREATOR'], true);
     }
 
     /**
@@ -22,7 +20,7 @@ class CreatorPolicy
      */
     public function view(User $user, Creator $creator): bool
     {
-        return $user->id === $creator->user_id || $this->viewAny($user);
+        return $this->viewAny($user);
     }
 
     /**

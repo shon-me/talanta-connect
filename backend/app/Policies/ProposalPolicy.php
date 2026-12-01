@@ -24,6 +24,20 @@ class ProposalPolicy
         return $this->viewAny($user);
     }
 
+    public function update(User $user, Proposal $proposal): bool
+    {
+        return $proposal->status === 'pending'
+            && (($proposal->initiated_by === 'brand' && $user->brand?->id === $proposal->brand_id)
+                || ($proposal->initiated_by === 'creator' && $user->creator?->id === $proposal->creator_id));
+    }
+
+    public function delete(User $user, Proposal $proposal): bool
+    {
+        return $proposal->status === 'pending'
+            && $proposal->transactions()->doesntExist()
+            && $this->isParty($user, $proposal);
+    }
+
     public function respond(User $user, Proposal $proposal): bool
     {
         if (! in_array($proposal->status, ['pending', 'countered'])) {
