@@ -63,6 +63,43 @@ const router = createRouter({
     },
 
     {
+      path: "/about",
+      name: "about",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "about" },
+    },
+    {
+      path: "/contact",
+      name: "contact",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "contact" },
+    },
+    {
+      path: "/privacy",
+      name: "privacy",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "privacy-policy" },
+    },
+    {
+      path: "/terms",
+      name: "terms",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "terms-of-service" },
+    },
+    {
+      path: "/personal-data",
+      name: "personal-data",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "personal-data" },
+    },
+    {
+      path: "/cookies",
+      name: "cookies",
+      component: () => import("@/views/LegalDocumentView.vue"),
+      props: { slug: "cookie-policy" },
+    },
+
+    {
       path: "/login",
       name: "login",
       component: () => import("@/views/LoginView.vue"),
@@ -208,6 +245,12 @@ const router = createRouter({
           name: "admin-content",
           component: () => import("@/views/admin/LandingEditorPage.vue"),
           meta: { title: "Landing content", roles: ["administrator"] },
+        },
+        {
+          path: "documents",
+          name: "admin-documents",
+          component: () => import("@/views/admin/LegalDocumentsPage.vue"),
+          meta: { title: "Legal documents", roles: ["staff", "administrator"] },
         },
       ],
     },

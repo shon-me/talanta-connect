@@ -1,6 +1,7 @@
 <script setup>
 import AppBar from '@/components/layout/AppBar.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import CookieBanner from '@/components/layout/CookieBanner.vue'
 
 import { useRoute } from 'vue-router';
 import { computed } from 'vue';
@@ -29,5 +30,6 @@ const showAppLayouts = computed(() => {
     </v-main>
 
     <AppFooter v-if="showChrome&&showAppLayouts" />
+    <CookieBanner />
   </v-app>
 </template>

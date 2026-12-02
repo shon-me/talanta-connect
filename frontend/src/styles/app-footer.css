@@ -89,3 +89,10 @@
 .app-footer__copy {
   margin: 0;
 }
+
+.app-footer__bottom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}

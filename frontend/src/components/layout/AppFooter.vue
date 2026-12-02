@@ -8,6 +8,10 @@ const year = new Date().getFullYear()
 function backToTop() {
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
+
+function openCookieSettings() {
+  window.dispatchEvent(new Event('talanta:cookie-settings'))
+}
 </script>
 
 <template>
@@ -47,9 +51,12 @@ function backToTop() {
 
       <div class="app-footer__bottom">
         <p class="app-footer__copy">&copy; {{ year }} Talanta Connect. All rights reserved.</p>
-        <v-btn color="white" variant="text" size="small" prepend-icon="mdi-arrow-up" @click="backToTop">
-          Back to top
-        </v-btn>
+        <div class="app-footer__bottom-actions">
+          <v-btn color="white" variant="text" size="small" @click="openCookieSettings">Cookie settings</v-btn>
+          <v-btn color="white" variant="text" size="small" prepend-icon="mdi-arrow-up" @click="backToTop">
+            Back to top
+          </v-btn>
+        </div>
       </div>
     </div>
   </footer>

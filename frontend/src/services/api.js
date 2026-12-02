@@ -63,6 +63,7 @@ http.interceptors.response.use(
 export const request = (path, { method = "GET", body, signal, headers: requestHeaders } = {}) =>
   http.request({ url: path, method, data: body, signal, headers: requestHeaders });
 export const get = (path, o) => request(path, o);
+export const getBlob = (path) => http.get(path, { responseType: "blob" });
 export const post = (path, body, o) =>
   request(path, { ...o, method: "POST", body });
 export const put = (path, body, o) =>

@@ -34,6 +34,7 @@ export const dashboardNav = {
     { label: 'Roles', icon: 'mdi-shield-account-outline', path: 'roles', roles: ['administrator', 'staff'] },
     { label: 'Categories', icon: 'mdi-shape-outline', path: 'categories', roles: ['administrator'] },
     { label: 'Landing content', icon: 'mdi-page-layout-header', path: 'content', roles: ['administrator'] },
+    { label: 'Legal documents', icon: 'mdi-file-document-outline', path: 'documents', roles: ['administrator', 'staff'] },
   ],
 }
 
