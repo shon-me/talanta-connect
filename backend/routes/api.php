@@ -11,6 +11,7 @@ use App\Http\Controllers\FeaturedBrandController;
 use App\Http\Controllers\FeaturedCreatorController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\HeroSlideController;
+use App\Http\Controllers\LegalDocumentController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\ResendVerificationController;
@@ -32,6 +33,8 @@ Route::get('/brands', [BrandController::class, 'index']);
 Route::get('/creators', [CreatorController::class, 'index']);
 Route::get('/brandCategories', [BrandCategoryController::class, 'index']);
 Route::get('/creatorCategories', [CreatorCategoryController::class, 'index']);
+Route::get('/legal-documents', [LegalDocumentController::class, 'index']);
+Route::get('/legal-documents/{slug}', [LegalDocumentController::class, 'show']);
 
 Route::post('/register-user', [AuthController::class, 'register']);
 Route::post('/login-user', [AuthController::class, 'login']);
@@ -66,6 +69,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     // Added security for only admin to be able to perform these tasks.
     Route::middleware('role:ADMINISTRATOR')->group(function () {
+        Route::put('/legal-documents/{slug}', [LegalDocumentController::class, 'update']);
         Route::apiResource('heroSlides', HeroSlideController::class)->except(['index', 'show']);
         Route::apiResource('featuredBrands', FeaturedBrandController::class)->except(['index', 'show']);
         Route::apiResource('featuredCreators', FeaturedCreatorController::class)->except(['index', 'show']);
@@ -77,6 +81,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     // Added security for only admin(Staff) to be able to perform these tasks.
     Route::middleware('role:STAFF,ADMINISTRATOR')->group(function () {
         Route::apiResource('roles', RoleController::class);
+        Route::get('/legal-documents/{slug}/download', [LegalDocumentController::class, 'download']);
 
         Route::apiResource('users', UserController::class)->except(['show', 'update']);
         Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate']);

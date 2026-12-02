@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             CreatorCategorySeeder::class,
             BrandSeeder::class,
             CreatorSeeder::class,
+            LegalDocumentSeeder::class,
         ]);
     }
 }
