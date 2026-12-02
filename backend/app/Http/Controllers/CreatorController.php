@@ -17,11 +17,11 @@ class CreatorController extends Controller
      */
     public function index(Request $request, CreatorSearchQuery $creatorSearchQuery): LengthAwarePaginator
     {
-        Gate::authorize('viewAny', Creator::class);
-
         $filters = $request->validate([
             'search' => ['sometimes', 'string', 'max:200'],
             'category_id' => ['sometimes', 'integer', Rule::exists('creator_categories', 'id')],
+            'category_ids' => ['sometimes', 'array', 'min:1'],
+            'category_ids.*' => ['integer', 'distinct', Rule::exists('creator_categories', 'id')],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $perPage = $filters['per_page'] ?? 15;
@@ -51,7 +51,7 @@ class CreatorController extends Controller
     {
         Gate::authorize('view', $creator);
 
-        return $creator;
+        return $creator->load(['user:id,name,user_image', 'creatorCategories:id,name']);
     }
 
     /**
@@ -63,11 +63,16 @@ class CreatorController extends Controller
 
         $data = $request->validate([
             'bio' => ['nullable', 'string'],
+            'category_ids' => ['required', 'array', 'min:1'],
+            'category_ids.*' => ['integer', 'distinct', Rule::exists('creator_categories', 'id')],
         ]);
 
-        $creator = Creator::create($data);
+        $categoryIds = $data['category_ids'];
+        unset($data['category_ids']);
+        $creator->update($data);
+        $creator->creatorCategories()->sync($categoryIds);
 
-        return $creator;
+        return $creator->refresh()->load('creatorCategories:id,name');
     }
 
     /**

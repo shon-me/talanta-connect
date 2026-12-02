@@ -52,6 +52,20 @@ class ProposalPolicy
             : $user->creator?->id === $proposal->creator_id;
     }
 
+    public function complete(User $user, Proposal $proposal): bool
+    {
+        return $proposal->status === 'accepted'
+            && $proposal->work_status === 'in_progress'
+            && $user->creator?->id === $proposal->creator_id;
+    }
+
+    public function approveCompletion(User $user, Proposal $proposal): bool
+    {
+        return $proposal->status === 'accepted'
+            && $proposal->work_status === 'submitted'
+            && $user->brand?->id === $proposal->brand_id;
+    }
+
     private function isParty(User $user, Proposal $proposal): bool
     {
         return $user->creator?->id === $proposal->creator_id

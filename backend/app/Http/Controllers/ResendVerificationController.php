@@ -17,16 +17,16 @@ class ResendVerificationController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
-                'message' => 'User not found.'
-            ]);
+                'message' => 'No account was found for this email address.',
+            ], 404);
         }
 
         if ($user->hasVerifiedEmail()) {
             return response()->json([
-                'message' => 'Email is already verified.'
-            ]);
+                'message' => 'This email address is already verified.',
+            ], 409);
         }
 
         $signedUrl = URL::temporarySignedRoute(
@@ -34,14 +34,14 @@ class ResendVerificationController extends Controller
             now()->addMinutes(60),
             [
                 'id' => $user->id,
-                'hash' => sha1($user->email)
+                'hash' => sha1($user->email),
             ]
         );
 
         $user->notify(new VerifyEmailNotification($signedUrl));
 
         return response()->json([
-            'message' => 'A verification link has been resent to your email.'
+            'message' => 'A new verification email has been sent.',
         ]);
     }
 }

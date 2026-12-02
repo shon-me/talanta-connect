@@ -6,6 +6,7 @@ use App\Models\CreatorCategory;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class CreatorCategoryController extends Controller
 {
@@ -25,7 +26,7 @@ class CreatorCategoryController extends Controller
         Gate::authorize('create', CreatorCategory::class);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100']
+            'name' => ['required', 'string', 'max:100', 'unique:creator_categories,name'],
         ]);
   
         $creatorCategory = CreatorCategory::create($data);
@@ -46,13 +47,13 @@ class CreatorCategoryController extends Controller
      */
     public function update(Request $request, CreatorCategory $creatorCategory)
     {
-        Gate::authorize('update', CreatorCategory::class);
+        Gate::authorize('update', $creatorCategory);
 
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100']
+            'name' => ['sometimes', 'required', 'string', 'max:100', Rule::unique('creator_categories', 'name')->ignore($creatorCategory->id)],
         ]);
 
-        $creatorCategory = CreatorCategory::update($data);
+        $creatorCategory->update($data);
 
         return $creatorCategory;
     }

@@ -22,9 +22,7 @@ class HeroSlidePolicy
      */
     public function create(User $user): bool
     {
-        $p = $user->permissions();
-
-        return $p['admin'] && $user->role->name == 'admin';
+        return $user->permissions()['admin'];
     }
 
     /**
@@ -32,9 +30,7 @@ class HeroSlidePolicy
      */
     public function update(User $user, HeroSlide $heroSlide): bool
     {
-        $p = $user->permissions();
-
-        return $p['admin'] && $user->role->name == 'admin';
+        return $user->permissions()['admin'];
     }
 
     /**
@@ -42,9 +38,7 @@ class HeroSlidePolicy
      */
     public function delete(User $user, HeroSlide $heroSlide): bool
     {
-        $p = $user->permissions();
-
-        return $p['admin'] && $user->role->name == 'admin';
+        return $user->permissions()['admin'];
     }
 
     /**

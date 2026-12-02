@@ -23,7 +23,10 @@ class Proposal extends Model
         'amount',
         'currency',
         'due_date',
-        'status'
+        'status',
+        'work_status',
+        'submitted_at',
+        'approved_at',
     ];
 
     public function uniqueIds(): array
@@ -40,7 +43,9 @@ class Proposal extends Model
     {
         return [
             'amount' => 'integer',
-            'due_date' => 'date'
+            'due_date' => 'date',
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 

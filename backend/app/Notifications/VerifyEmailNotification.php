@@ -36,11 +36,18 @@ class VerifyEmailNotification extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
+        $data = [
+            'name' => $notifiable->name,
+            'verificationUrl' => $this->signedUrl,
+            'frontendUrl' => rtrim(config('app.frontend_url'), '/'),
+            'logoUrl' => rtrim(config('app.frontend_url'), '/').'/talanta-connect-logo.svg',
+        ];
+
         return (new MailMessage)
-            ->subject('Verify your email address.')
-            ->line('Click the button below to verify your email address.')
-            ->action('Verify Email', $this->signedUrl)
-            ->line('If you did not create an account, no action is required.');
+            ->subject('Verify your Talanta Connect email')
+            ->from(config('mail.from.address'), 'Talanta Connect')
+            ->view('emails.verify-email', $data)
+            ->text('emails.verify-email-text', $data);
     }
 
     /**

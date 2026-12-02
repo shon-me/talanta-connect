@@ -12,7 +12,7 @@ class WalletBalanceQuery
         $pendingWithdrawals = Transaction::query()
             ->where('wallet_id', $wallet->id)
             ->where('type', 'withdraw')
-            ->where('status', 'pending')
+            ->whereIn('status', ['staged', 'pending'])
             ->sum('amount');
 
         return max(0, $wallet->balance - (int) $pendingWithdrawals);

@@ -98,9 +98,12 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Login successful.',
             'user' => [
+                'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'user_image' => $user->user_image,
+                'phone_number' => $user->phone_number,
+                'address' => $user->address,
                 'role' => $user->role->name,
             ],
             'active' => $user->is_active,
@@ -122,14 +125,19 @@ class AuthController extends Controller
     public function userInfo(Request $request)
     {
         try {
-            $user = Auth::user();
+            $user = Auth::user()->load(['brand.brandCategories', 'creator.creatorCategories']);
 
             return response()->json([
                 'user' => [
+                    'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'user_image' => $user->user_image,
+                    'phone_number' => $user->phone_number,
+                    'address' => $user->address,
                     'role' => $user->role->name,
                 ],
+                'profile' => $user->brand ?? $user->creator,
                 'permission' => $user->role->permision,
                 'active' => $user->is_active,
             ], 200);

@@ -6,6 +6,7 @@ use App\Models\BrandCategory;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class BrandCategoryController extends Controller
 {
@@ -25,7 +26,7 @@ class BrandCategoryController extends Controller
         Gate::authorize('create', BrandCategory::class);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100']
+            'name' => ['required', 'string', 'max:100', 'unique:brand_categories,name'],
         ]);
 
         $brandCategory = BrandCategory::create($data);
@@ -46,13 +47,13 @@ class BrandCategoryController extends Controller
      */
     public function update(Request $request, BrandCategory $brandCategory)
     {
-        Gate::authorize('update', BrandCategory::class);
+        Gate::authorize('update', $brandCategory);
 
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100']
+            'name' => ['sometimes', 'required', 'string', 'max:100', Rule::unique('brand_categories', 'name')->ignore($brandCategory->id)],
         ]);
 
-        $brandCategory = BrandCategory::update($data);
+        $brandCategory->update($data);
 
         return $brandCategory;
     }

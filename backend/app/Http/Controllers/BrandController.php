@@ -17,11 +17,11 @@ class BrandController extends Controller
      */
     public function index(Request $request, BrandSearchQuery $brandSearchQuery): LengthAwarePaginator
     {
-        Gate::authorize('viewAny', Brand::class);
-
         $filters = $request->validate([
             'search' => ['sometimes', 'string', 'max:200'],
             'category_id' => ['sometimes', 'integer', Rule::exists('brand_categories', 'id')],
+            'category_ids' => ['sometimes', 'array', 'min:1'],
+            'category_ids.*' => ['integer', 'distinct', Rule::exists('brand_categories', 'id')],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $perPage = $filters['per_page'] ?? 15;
@@ -51,7 +51,7 @@ class BrandController extends Controller
     {
         Gate::authorize('view', $brand);
 
-        return $brand;
+        return $brand->load(['user:id,name,user_image', 'brandCategories:id,name']);
     }
 
     /**
@@ -63,11 +63,16 @@ class BrandController extends Controller
 
         $data = $request->validate([
             'bio' => ['nullable', 'string'],
+            'category_ids' => ['required', 'array', 'min:1'],
+            'category_ids.*' => ['integer', 'distinct', Rule::exists('brand_categories', 'id')],
         ]);
 
-        $brand = Brand::update($data);
+        $categoryIds = $data['category_ids'];
+        unset($data['category_ids']);
+        $brand->update($data);
+        $brand->brandCategories()->sync($categoryIds);
 
-        return $brand;
+        return $brand->refresh()->load('brandCategories:id,name');
     }
 
     /**

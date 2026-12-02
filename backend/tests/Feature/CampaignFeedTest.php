@@ -26,6 +26,11 @@ class CampaignFeedTest extends TestCase
         $category = BrandCategory::create(['name' => 'Food and Beverage']);
         $brand->brandCategories()->attach($category);
 
+        $this->getJson('/api/brandCategories')
+            ->assertOk()
+            ->assertJsonPath('0.id', $category->id)
+            ->assertJsonPath('0.name', 'Food and Beverage');
+
         Campaing::create([
             'brand_id' => $brand->id,
             'title' => 'Summer Coffee Launch',

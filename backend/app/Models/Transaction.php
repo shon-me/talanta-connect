@@ -11,7 +11,7 @@ class Transaction extends Model
     use HasUlids;
 
     public const METHODS = ['payment', 'withdraw'];
-    public const STATS = ['pending', 'completed', 'failed'];
+    public const STATS = ['staged', 'pending', 'completed', 'failed'];
 
     protected $fillable = [
         'type',

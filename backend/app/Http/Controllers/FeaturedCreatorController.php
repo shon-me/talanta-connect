@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\FeaturedCreator;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +14,10 @@ class FeaturedCreatorController extends Controller
      */
     public function index()
     {
-        return FeaturedCreator::all();
+        return FeaturedCreator::with(['creator.user:id,name,user_image', 'creator.creatorCategories:id,name'])
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
     }
 
     /**
@@ -23,10 +25,10 @@ class FeaturedCreatorController extends Controller
      */
     public function store(Request $request)
     {
-        Gate::Authorize('create', User::class);
+        Gate::Authorize('create', FeaturedCreator::class);
 
         $data = $request->validate([
-            'creator_id' => ['required', 'integer', 'exists:brands,id'],
+            'creator_id' => ['required', 'integer', 'exists:creators,id'],
             'image_path' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'description' => ['nullable', 'string'],
             'sort_order' => ['required', 'integer'],
@@ -55,10 +57,10 @@ class FeaturedCreatorController extends Controller
      */
     public function update(Request $request, FeaturedCreator $featuredCreator)
     {
-        Gate::Authorize('update', User::class);
+        Gate::Authorize('update', $featuredCreator);
 
         $data = $request->validate([
-            'creator_id' => ['somtimes', 'integer', 'exists:brands,id'],
+            'creator_id' => ['sometimes', 'integer', 'exists:creators,id'],
             'image_path' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'description' => ['nullable', 'string'],
             'sort_order' => ['sometimes', 'integer'],
@@ -69,17 +71,17 @@ class FeaturedCreatorController extends Controller
             $data['image_path'] = $request->file('image_path')->store('featured-creators-posters', 'public');
         }
 
-        $featuredCreator = FeaturedCreator::update($data);
+        $featuredCreator->update($data);
 
-        return response()->json($featuredCreator, 200);
+        return response()->json($featuredCreator->refresh(), 200);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(FeaturedCreator $featuredCreator)
+    public function destroy(Request $request, FeaturedCreator $featuredCreator)
     {
-        Gate::Authorize('delete', User::class);
+        Gate::Authorize('delete', $featuredCreator);
 
         try {
             if ($featuredCreator->poster_path && Storage::disk('public')->exists($featuredCreator->image_path)) {

@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Campaing;
 use App\Models\Creator;
+use App\Models\PaymentMethod;
 use App\Models\Proposal;
 use App\Models\ProposalResponse;
+use App\Models\Transaction;
+use App\Models\Wallet;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +35,7 @@ class ProposalController extends Controller
             'brand.user:id,name,user_image',
             'campaign:id,public_id,brand_id,title',
             'responses',
+            'transactions:id,proposal_id,type,status',
         ]);
         $user = $request->user();
 
@@ -119,6 +123,7 @@ class ProposalController extends Controller
             'brand.user:id,name,user_image',
             'campaign:id,public_id,brand_id,title',
             'responses',
+            'transactions:id,proposal_id,type,status',
         ]);
     }
 
@@ -197,6 +202,76 @@ class ProposalController extends Controller
                 'proposal' => $lockedProposal->refresh(),
                 'response' => $response,
             ], 201);
+        });
+    }
+
+    public function complete(Proposal $proposal): JsonResponse
+    {
+        return DB::transaction(function () use ($proposal): JsonResponse {
+            $lockedProposal = Proposal::query()->whereKey($proposal->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('complete', $lockedProposal);
+
+            $lockedProposal->update([
+                'work_status' => 'submitted',
+                'submitted_at' => now(),
+            ]);
+
+            return response()->json($lockedProposal->refresh());
+        });
+    }
+
+    public function approveCompletion(Proposal $proposal): JsonResponse
+    {
+        return DB::transaction(function () use ($proposal): JsonResponse {
+            $lockedProposal = Proposal::query()->whereKey($proposal->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('approveCompletion', $lockedProposal);
+
+            if ($lockedProposal->transactions()->whereIn('status', ['pending', 'completed'])->exists()) {
+                return response()->json([
+                    'message' => 'A payment is already pending or completed for this proposal.',
+                ], 409);
+            }
+
+            $paymentMethod = PaymentMethod::query()
+                ->where('brand_id', $lockedProposal->brand_id)
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->first();
+
+            if (! $paymentMethod) {
+                return response()->json([
+                    'message' => 'Add a payment method before approving completed work.',
+                ], 422);
+            }
+
+            $creator = Creator::query()->whereKey($lockedProposal->creator_id)->lockForUpdate()->firstOrFail();
+            $wallet = Wallet::query()->firstOrCreate(
+                [
+                    'creator_id' => $creator->id,
+                    'currency' => $lockedProposal->currency,
+                ],
+                ['balance' => 0],
+            );
+
+            $transaction = Transaction::create([
+                'type' => 'payment',
+                'wallet_id' => $wallet->id,
+                'proposal_id' => $lockedProposal->id,
+                'payment_method_id' => $paymentMethod->id,
+                'amount' => $lockedProposal->amount,
+                'currency' => $lockedProposal->currency,
+                'status' => 'pending',
+            ]);
+
+            $lockedProposal->update([
+                'work_status' => 'approved',
+                'approved_at' => now(),
+            ]);
+
+            return response()->json([
+                'proposal' => $lockedProposal->refresh(),
+                'transaction' => $transaction,
+            ]);
         });
     }
 }

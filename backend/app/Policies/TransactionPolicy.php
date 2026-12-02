@@ -41,6 +41,13 @@ class TransactionPolicy
         return in_array($user->role?->name, ['ADMINISTRATOR', 'STAFF'], true);
     }
 
+    public function submitWithdrawal(User $user, Transaction $transaction): bool
+    {
+        return $transaction->type === 'withdraw'
+            && $transaction->status === 'staged'
+            && $transaction->wallet?->creator?->user_id === $user->id;
+    }
+
     /**
      * Determine whether the user can delete the model.
      */

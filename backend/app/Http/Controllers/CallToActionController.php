@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\CallToAction;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -22,7 +21,7 @@ class CallToActionController extends Controller
      */
     public function store(Request $request)
     {
-        Gate::Authorize('create', User::class);
+        Gate::Authorize('create', CallToAction::class);
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:150'],
@@ -48,7 +47,7 @@ class CallToActionController extends Controller
      */
     public function update(Request $request, CallToAction $callToAction)
     {
-        Gate::Authorize('update', User::class);
+        Gate::Authorize('update', $callToAction);
 
         $data = $request->validate([
             'title' => ['sometimes', 'string', 'max:150'],
@@ -56,17 +55,17 @@ class CallToActionController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $callToAction = CallToAction::update($data);
+        $callToAction->update($data);
 
-        return response()->json($callToAction, 200);
+        return response()->json($callToAction->refresh(), 200);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(CallToAction $callToAction)
+    public function destroy(Request $request, CallToAction $callToAction)
     {
-        Gate::Authorize('delete', User::class);
+        Gate::Authorize('delete', $callToAction);
 
         try {
             $callToAction->delete();

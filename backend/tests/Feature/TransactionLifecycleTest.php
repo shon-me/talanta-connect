@@ -52,6 +52,7 @@ class TransactionLifecycleTest extends TestCase
             'currency' => 'KSH',
             'due_date' => now()->addDays(2)->toDateString(),
             'status' => 'accepted',
+            'work_status' => 'approved',
         ]);
         $paymentMethod = PaymentMethod::create([
             'brand_id' => $brand->id,

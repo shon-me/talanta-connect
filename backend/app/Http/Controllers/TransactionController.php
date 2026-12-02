@@ -7,6 +7,7 @@ use App\Models\Creator;
 use App\Models\PaymentMethod;
 use App\Models\Proposal;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Models\Wallet;
 use App\Services\TransactionLedger;
 use App\Services\WalletBalanceQuery;
@@ -76,6 +77,12 @@ class TransactionController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                if ($proposal->work_status !== 'approved') {
+                    throw ValidationException::withMessages([
+                        'proposal_id' => 'Creator work must be approved before payment.',
+                    ]);
+                }
+
                 if ($proposal->transactions()->whereIn('status', ['pending', 'completed'])->exists()) {
                     throw ValidationException::withMessages([
                         'proposal_id' => 'A payment is already pending or completed for this proposal.',
@@ -104,39 +111,50 @@ class TransactionController extends Controller
                     'payment_method_id' => $paymentMethod->id,
                     'amount' => $proposal->amount,
                     'currency' => $proposal->currency,
+                    'status' => 'pending',
                 ]);
             });
         } else {
-            abort_unless($user->role->name === 'CREATOR', 403);
-
-            $creator = Creator::query()->where('user_id', $user->id)->firstOrFail();
-            $transaction = DB::transaction(function () use ($creator, $data, $walletBalanceQuery): Transaction {
-                $wallet = Wallet::query()
-                    ->whereKey($data['wallet_id'])
-                    ->where('creator_id', $creator->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-                $withdrawMethod = $creator->withdrawMethods()
-                    ->whereKey($data['withdraw_method_id'])
-                    ->firstOrFail();
-
-                if ($data['amount'] > $walletBalanceQuery->available($wallet)) {
-                    throw ValidationException::withMessages([
-                        'amount' => 'The withdrawal amount exceeds the available wallet balance.',
-                    ]);
-                }
-
-                return Transaction::create([
-                    'type' => 'withdraw',
-                    'wallet_id' => $wallet->id,
-                    'withdraw_method_id' => $withdrawMethod->id,
-                    'amount' => $data['amount'],
-                    'currency' => $wallet->currency,
-                ]);
-            });
+            $transaction = $this->createWithdrawal($user, $data, $walletBalanceQuery, 'pending');
         }
 
         return response()->json($transaction, 201);
+    }
+
+    public function stageWithdrawal(Request $request, WalletBalanceQuery $walletBalanceQuery): JsonResponse
+    {
+        Gate::authorize('create', Transaction::class);
+
+        $data = $request->validate([
+            'wallet_id' => ['required', 'integer', 'exists:wallets,id'],
+            'withdraw_method_id' => ['required', 'integer', 'exists:withdraw_methods,id'],
+            'amount' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $transaction = $this->createWithdrawal(
+            $request->user(),
+            $data,
+            $walletBalanceQuery,
+            'staged',
+        );
+
+        return response()->json($transaction, 201);
+    }
+
+    public function withdrawNow(Transaction $transaction): Transaction
+    {
+        return DB::transaction(function () use ($transaction): Transaction {
+            $lockedTransaction = Transaction::query()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            Gate::authorize('submitWithdrawal', $lockedTransaction);
+
+            $lockedTransaction->status = 'pending';
+            $lockedTransaction->save();
+
+            return $lockedTransaction;
+        });
     }
 
     /**
@@ -161,6 +179,43 @@ class TransactionController extends Controller
         ]);
 
         return $ledger->transition($transaction, $data['status']);
+    }
+
+    private function createWithdrawal(
+        User $user,
+        array $data,
+        WalletBalanceQuery $walletBalanceQuery,
+        string $status,
+    ): Transaction {
+        abort_unless($user->role->name === 'CREATOR', 403);
+
+        $creator = Creator::query()->where('user_id', $user->id)->firstOrFail();
+
+        return DB::transaction(function () use ($creator, $data, $walletBalanceQuery, $status): Transaction {
+            $wallet = Wallet::query()
+                ->whereKey($data['wallet_id'])
+                ->where('creator_id', $creator->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $withdrawMethod = $creator->withdrawMethods()
+                ->whereKey($data['withdraw_method_id'])
+                ->firstOrFail();
+
+            if ($data['amount'] > $walletBalanceQuery->available($wallet)) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The withdrawal amount exceeds the available wallet balance.',
+                ]);
+            }
+
+            return Transaction::create([
+                'type' => 'withdraw',
+                'wallet_id' => $wallet->id,
+                'withdraw_method_id' => $withdrawMethod->id,
+                'amount' => $data['amount'],
+                'currency' => $wallet->currency,
+                'status' => $status,
+            ]);
+        });
     }
 
     /**

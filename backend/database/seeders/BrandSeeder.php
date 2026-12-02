@@ -28,6 +28,42 @@ class BrandSeeder extends Seeder
                 'bio' => 'A fictional apparel label making everyday clothing in small batches.',
                 'categories' => ['Fashion & Apparel'],
             ],
+            [
+                'name' => 'Agri Sense',
+                'email' => 'agrisense.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
+            [
+                'name' => 'Q-Bridge',
+                'email' => 'qbridge.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
+            [
+                'name' => 'Quantum Labs',
+                'email' => 'quantumlabs.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
+            [
+                'name' => 'KFC',
+                'email' => 'kfc.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
+            [
+                'name' => 'Standard Chartared',
+                'email' => 'scb.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
+            [
+                'name' => 'Mac Donalds',
+                'email' => 'mcdonalds.brand@example.test',
+                'bio' => 'A fictional apparel label making everyday clothing in small batches.',
+                'categories' => ['Fashion & Apparel'],
+            ],
         ];
 
         foreach ($brands as $brandData) {
@@ -35,7 +71,7 @@ class BrandSeeder extends Seeder
                 ['email' => $brandData['email']],
                 [
                     'name' => $brandData['name'],
-                    'password' => Str::random(64),
+                    'password' => 'password',
                     'role_id' => $roleId,
                     'is_active' => true,
                     'email_verified_at' => now(),

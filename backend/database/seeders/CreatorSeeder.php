@@ -28,6 +28,36 @@ class CreatorSeeder extends Seeder
                 'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
                 'categories' => ['Fashion', 'Fitness'],
             ],
+            [
+                'name' => 'Krill Shots',
+                'email' => 'krill.creator@example.test',
+                'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
+                'categories' => ['Fashion', 'Fitness'],
+            ],
+            [
+                'name' => 'Grey The Creator',
+                'email' => 'grey.creator@example.test',
+                'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
+                'categories' => ['Fashion', 'Fitness'],
+            ],
+            [
+                'name' => 'Hillary King',
+                'email' => 'hillary.creator@example.test',
+                'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
+                'categories' => ['Fashion', 'Fitness'],
+            ],
+            [
+                'name' => 'Max Mwenda',
+                'email' => 'max.creator@example.test',
+                'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
+                'categories' => ['Fashion', 'Fitness'],
+            ],
+            [
+                'name' => 'Javan Mboya',
+                'email' => 'javan.creator@example.test',
+                'bio' => 'A fictional creator covering style, movement, and everyday fitness.',
+                'categories' => ['Fashion', 'Fitness'],
+            ],
         ];
 
         foreach ($creators as $creatorData) {
@@ -35,7 +65,7 @@ class CreatorSeeder extends Seeder
                 ['email' => $creatorData['email']],
                 [
                     'name' => $creatorData['name'],
-                    'password' => Str::random(64),
+                    'password' => 'password',
                     'role_id' => $roleId,
                     'is_active' => true,
                     'email_verified_at' => now(),

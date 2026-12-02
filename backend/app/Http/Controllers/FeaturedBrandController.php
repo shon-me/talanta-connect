@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\FeaturedBrand;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +14,10 @@ class FeaturedBrandController extends Controller
      */
     public function index()
     {
-        return FeaturedBrand::all();
+        return FeaturedBrand::with(['brand.user:id,name,user_image', 'brand.brandCategories:id,name'])
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
     }
 
     /**
@@ -23,7 +25,7 @@ class FeaturedBrandController extends Controller
      */
     public function store(Request $request)
     {
-        Gate::Authorize('create', User::class);
+        Gate::Authorize('create', FeaturedBrand::class);
 
         $data = $request->validate([
             'brand_id' => ['required', 'integer', 'exists:brands,id'],
@@ -55,10 +57,10 @@ class FeaturedBrandController extends Controller
      */
     public function update(Request $request, FeaturedBrand $featuredBrand)
     {
-        Gate::Authorize('update', User::class);
+        Gate::Authorize('update', $featuredBrand);
 
         $data = $request->validate([
-            'brand_id' => ['somtimes', 'integer', 'exists:brands,id'],
+            'brand_id' => ['sometimes', 'integer', 'exists:brands,id'],
             'image_path' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'description' => ['nullable', 'string'],
             'sort_order' => ['sometimes', 'integer'],
@@ -69,17 +71,17 @@ class FeaturedBrandController extends Controller
             $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', 'public');
         }
 
-        $featuredBrand = FeaturedBrand::update($data);
+        $featuredBrand->update($data);
 
-        return response()->json($featuredBrand, 200);
+        return response()->json($featuredBrand->refresh(), 200);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(FeaturedBrand $featuredBrand)
+    public function destroy(Request $request, FeaturedBrand $featuredBrand)
     {
-        Gate::Authorize('delete', User::class);
+        Gate::Authorize('delete', $featuredBrand);
 
         try {
             if ($featuredBrand->poster_path && Storage::disk('public')->exists($featuredBrand->image_path)) {
