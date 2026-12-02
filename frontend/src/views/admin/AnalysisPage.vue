@@ -4,74 +4,62 @@ import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
 import StatCard from '@/components/dashboard/StatCard.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
+import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
-import { fetchSystemAnalysis } from '@/services/adminService' // BACKEND: system analysis (see service)
+import { fetchSystemAnalysis, updateCampaignStatus } from '@/services/adminService'
+import { useAuthStore } from '@/stores/auth'
 
 const { data, loading, error, reload } = useAsyncData(fetchSystemAnalysis, null)
+const auth = useAuthStore()
+const { busy, run } = useAction()
 
-const percent = (count, list) => Math.round((count / (list.reduce((sum, item) => sum + item.count, 0) || 1)) * 100)
+async function changeCampaignStatus(campaign, status) {
+  const { ok } = await run(() => updateCampaignStatus(campaign.id, status), `Campaign marked ${status}.`)
+  if (ok) campaign.status = status
+}
 </script>
 
 <template>
-  <PageHeader title="System analysis" lead="How the platform is growing and whether everything is running." />
-
+  <PageHeader title="Platform overview" lead="Account and transaction totals from the platform records." />
   <LoadState :loading="loading" :error="error" @retry="reload">
     <template v-if="data">
       <div class="dash-grid dash-grid--stats">
-        <StatCard v-for="(k, i) in data.kpis" :key="k.key" :label="k.label" :value="k.value" :hint="k.delta" :icon="k.icon" :tone="i" />
+        <StatCard v-for="(item, index) in data.kpis" :key="item.key" :label="item.label" :value="item.value" :hint="item.delta" :icon="item.icon" :tone="index" />
       </div>
-
-      <DashCard title="Last 6 months">
-        <div class="dash-grid dash-grid--three">
-          <div>
-            <p class="dash-legend"><span class="dash-legend__dot dash-legend__dot--a" /> New members</p>
-            <v-sparkline class="dash-spark" :model-value="data.trend.signups" :labels="data.trend.labels" show-labels label-size="7" color="primary" line-width="3" smooth :padding="10" />
-          </div>
-          <div>
-            <p class="dash-legend"><span class="dash-legend__dot dash-legend__dot--b" /> Tasks posted</p>
-            <v-sparkline class="dash-spark" :model-value="data.trend.tasks" :labels="data.trend.labels" show-labels label-size="7" color="secondary" line-width="3" smooth :padding="10" />
-          </div>
-          <div>
-            <p class="dash-legend"><span class="dash-legend__dot dash-legend__dot--c" /> Payment volume (KSh thousands)</p>
-            <v-sparkline class="dash-spark" :model-value="data.trend.volume" :labels="data.trend.labels" show-labels label-size="7" color="accent3" line-width="3" smooth :padding="10" />
-          </div>
-        </div>
-      </DashCard>
-
-      <div class="dash-grid dash-grid--two">
-        <DashCard title="Who is on the platform">
-          <div class="dash-bar">
-            <span class="dash-bar__label">Creators</span>
-            <v-progress-linear :model-value="data.split.creators" height="10" rounded color="primary" bg-color="primary" bg-opacity="0.12" />
-            <span class="dash-bar__count">{{ data.split.creators }}%</span>
-          </div>
-          <div class="dash-bar">
-            <span class="dash-bar__label">Brands</span>
-            <v-progress-linear :model-value="data.split.brands" height="10" rounded color="secondary" bg-color="secondary" bg-opacity="0.15" />
-            <span class="dash-bar__count">{{ data.split.brands }}%</span>
-          </div>
-        </DashCard>
-
-        <DashCard title="Tasks by status">
-          <div v-for="row in data.taskStatus" :key="row.label" class="dash-bar">
-            <span class="dash-bar__label">{{ row.label }}</span>
-            <v-progress-linear :model-value="percent(row.count, data.taskStatus)" height="10" rounded color="accent3" bg-color="accent3" bg-opacity="0.15" />
-            <span class="dash-bar__count">{{ row.count }}</span>
-          </div>
-        </DashCard>
-      </div>
-
-      <DashCard title="Service health">
-        <div class="dash-table-wrap">
+      <DashCard title="Recent transactions">
+        <div v-if="data.recentTransactions.length" class="dash-table-wrap">
           <table class="dash-table">
-            <thead><tr><th>Service</th><th>Response time</th><th>Status</th></tr></thead>
+            <thead><tr><th>Transaction</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead>
             <tbody>
-              <tr v-for="s in data.health" :key="s.service">
-                <td>{{ s.service }}</td><td>{{ s.latency }}</td><td><StatusChip :status="s.status" /></td>
+              <tr v-for="transaction in data.recentTransactions" :key="transaction.id">
+                <td>{{ transaction.publicId ?? transaction.id }}</td>
+                <td>{{ transaction.type }}</td>
+                <td>{{ transaction.currency }} {{ Number(transaction.amount).toLocaleString() }}</td>
+                <td><StatusChip :status="transaction.status" /></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p v-else class="dash-note">There are no transactions yet.</p>
+      </DashCard>
+      <DashCard title="Campaign oversight" subtitle="Review the latest campaigns. Administrators can close or reopen them.">
+        <div v-if="data.campaigns.length" class="dash-table-wrap">
+          <table class="dash-table">
+            <thead><tr><th>Campaign</th><th>Brand</th><th>Status</th><th v-if="auth.role === 'administrator'">Actions</th></tr></thead>
+            <tbody>
+              <tr v-for="campaign in data.campaigns" :key="campaign.id">
+                <td>{{ campaign.title }}</td>
+                <td>{{ campaign.brandName }}</td>
+                <td><StatusChip :status="campaign.status" /></td>
+                <td v-if="auth.role === 'administrator'">
+                  <v-btn v-if="campaign.status === 'active'" size="small" variant="outlined" :loading="busy" @click="changeCampaignStatus(campaign, 'closed')">Close</v-btn>
+                  <v-btn v-else size="small" variant="outlined" color="secondary" :loading="busy" @click="changeCampaignStatus(campaign, 'active')">Activate</v-btn>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="dash-note">There are no campaigns yet.</p>
       </DashCard>
     </template>
   </LoadState>

@@ -9,7 +9,6 @@ import { ADMIN_BASE } from '@/constants/dashboardNav'
 // (401 when signed out, 403 / 404 for the wrong role), otherwise the data is still reachable
 // by calling the API directly.
 export function resolveAccess(to, auth) {
-  // The admin area pretends not to exist: anyone who is signed in but not an admin just sees "not found"
   if (to.meta.admin) {
     const looksMissing = {
       name: 'notfound',
@@ -17,22 +16,29 @@ export function resolveAccess(to, auth) {
       replace: true,
     }
     if (to.meta.adminLogin) {
-      if (auth.role === 'admin') return { path: ADMIN_BASE }
+      if (['administrator', 'staff'].includes(auth.role)) return { path: ADMIN_BASE }
       return auth.isAuthenticated ? looksMissing : undefined
     }
     if (!auth.isAuthenticated) return { path: `${ADMIN_BASE}/login` }
-    if (auth.role !== 'admin') return looksMissing
+    if (!['administrator', 'staff'].includes(auth.role)) return looksMissing
+    if (to.meta.roles && !to.meta.roles.includes(auth.role)) return looksMissing
     return undefined
   }
 
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    return { path: auth.needsProfileSetup ? `/dashboard/${auth.role}/profile` : '/home' }
+  }
+  if (auth.isAuthenticated && auth.needsProfileSetup && to.meta.completeProfile) {
+    return { path: `/dashboard/${auth.role}/profile`, query: { redirect: to.fullPath } }
+  }
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.role && auth.role !== to.meta.role) {
     return { path: '/home' }
   }
-  if (to.meta.guestOnly && auth.isAuthenticated) {
-    return { path: '/home' }
+  if (to.meta.requiresAuth && auth.needsProfileSetup && !to.meta.allowIncompleteProfile) {
+    return { path: `/dashboard/${auth.role}/profile`, query: { redirect: to.fullPath } }
   }
   return undefined
 }

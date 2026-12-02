@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppLogo from '@/components/ui/AppLogo.vue'
+import { ADMIN_BASE } from '@/constants/dashboardNav'
 import { navLinks } from '@/constants/navigation'
 import { useAuthStore } from '@/stores/auth'
 
@@ -24,7 +25,12 @@ const links = computed(() =>
 )
 
 // Creators and brand managers get a link to their dashboard. The admin area is never linked from here.
-const dashboardTo = computed(() => ({ creator: '/dashboard/creator', brand: '/dashboard/brand' })[auth.role] ?? null)
+const dashboardTo = computed(() => ({
+  creator: '/dashboard/creator',
+  brand: '/dashboard/brand',
+  administrator: ADMIN_BASE,
+  staff: ADMIN_BASE,
+})[auth.role] ?? null)
 
 const drawer = ref(false)
 

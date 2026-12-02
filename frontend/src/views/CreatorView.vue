@@ -1,10 +1,8 @@
 <script setup>
 import BackButton from '@/components/ui/BackButton.vue'
-import FeedGrid from '@/components/feed/FeedGrid.vue'
 import { useProfile } from '@/composables/useProfile'
 import { fetchCreatorProfile } from '@/services/profileService' // BACKEND: creator profile (see service)
 import CreatorProfileCard from './profile/CreatorProfileCard.vue'
-import WorkCard from './profile/WorkCard.vue'
 
 const { profile, loading, error, reload } = useProfile(fetchCreatorProfile)
 </script>
@@ -32,25 +30,6 @@ const { profile, loading, error, reload } = useProfile(fetchCreatorProfile)
           <CreatorProfileCard :creator="profile" />
         </div>
 
-        <header class="profile__section-head">
-          <h2 class="section-title">Portfolio</h2>
-          <p class="section-lead">Recent work by {{ profile.name }}.</p>
-        </header>
-
-        <FeedGrid :reset-on="profile.slug">
-          <template #default="{ expandedKey, toggle }">
-            <WorkCard
-              v-for="work in profile.portfolio"
-              :key="work.id"
-              :data-flip-id="`work-${work.id}`"
-              :work="work"
-              :expanded="expandedKey === `work-${work.id}`"
-              @toggle="toggle(`work-${work.id}`)"
-            />
-          </template>
-        </FeedGrid>
-
-        <p v-if="!profile.portfolio.length" class="profile__empty">No portfolio pieces yet.</p>
       </template>
     </div>
   </section>

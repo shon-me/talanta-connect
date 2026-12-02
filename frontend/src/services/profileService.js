@@ -1,93 +1,124 @@
-import { get, post, request, USE_MOCK } from './api'
+import { assetUrl, getCamel, sendCamel, upload, USE_MOCK } from './api'
 import { mockBrandProfile, mockCreatorProfile } from '@/mocks/profileData'
 
 export async function fetchBrandProfile(slug) {
-  // BACKEND: GET /api/brands/<slug>/        (members only: 401 when not signed in, 404 when unknown)
-  //   -> { id, slug, name, category, tagline, about, location, image_url, following: bool,
-  //        pay: { amount, unit, method }, looking_for: [string],
-  //        tasks: [ { id, title, description, image_url, skills: [string],
-  //                   pay: { amount, unit, method }, deadline, applied: bool } ] }
-  //   `applied` is for the signed-in creator. If brands can post many tasks, move `tasks` to
-  //   GET /api/brands/<slug>/tasks/?cursor=... and load it page by page.
-  //   The brand image and each task image are uploaded by the brand manager in their dashboard.
+  // BACKEND: GET /api/brands/{brand} and GET /api/feed/
   if (USE_MOCK) return mockBrandProfile(slug)
 
-  const d = await get(`/brands/${encodeURIComponent(slug)}/`)
+  const [detail, directory, feed] = await Promise.all([
+    getCamel(`/brands/${encodeURIComponent(slug)}`),
+    getCamel('/brands?per_page=100'),
+    getCamel('/feed?per_page=100'),
+  ])
+  const d = directory.data.find((brand) => brand.publicId === detail.publicId) ?? detail
+  const tasks = feed.data
+    .filter((campaign) => campaign.brand?.publicId === detail.publicId)
+    .map((campaign) => ({
+      id: campaign.publicId,
+      title: campaign.title,
+      description: campaign.description ?? '',
+      budget: campaign.budget,
+      tone: Number(campaign.id) % 6,
+    }))
+
   return {
     type: 'brand',
-    id: d.id,
-    slug: d.slug,
-    name: d.name,
-    category: d.category,
-    tagline: d.tagline,
-    about: d.about,
-    location: d.location,
-    image: d.image_url,
-    tone: d.id % 6,
-    following: !!d.following,
-    pay: d.pay,
-    lookingFor: d.looking_for ?? [],
-    tasks: (d.tasks ?? []).map((t) => ({
-      id: t.id,
-      title: t.title,
-      description: t.description,
-      image: t.image_url,
-      tone: t.id % 6,
-      skills: t.skills ?? [],
-      pay: t.pay,
-      deadline: t.deadline,
-      applied: !!t.applied,
-    })),
+    id: detail.publicId,
+    slug: detail.publicId,
+    name: d.user?.name ?? 'Brand',
+    category: d.brandCategories?.[0]?.name ?? 'Brand',
+    tagline: d.brandCategories?.[0]?.name ?? '',
+    about: d.bio ?? '',
+    location: '',
+    image: assetUrl(d.user?.userImage),
+    tone: Number(d.id) % 6,
+    following: false,
+    pay: null,
+    lookingFor: d.brandCategories?.map((category) => category.name) ?? [],
+    tasks,
   }
 }
 
 export async function fetchCreatorProfile(slug) {
-  // BACKEND: GET /api/creators/<slug>/      (members only: 401 when not signed in, 404 when unknown)
-  //   -> { id, slug, name, craft, location, bio, skills: [string], starting_rate, availability,
-  //        image_url, following: bool,
-  //        portfolio: [ { id, title, category, year, description, tags: [string], image_url } ] }
-  //   Everything here is written and uploaded by the creator in their dashboard.
-  //   Portfolio can be its own paginated endpoint if creators will have many pieces.
+  // BACKEND: GET /api/creators/{creator}
   if (USE_MOCK) return mockCreatorProfile(slug)
 
-  const d = await get(`/creators/${encodeURIComponent(slug)}/`)
+  const [detail, directory] = await Promise.all([
+    getCamel(`/creators/${encodeURIComponent(slug)}`),
+    getCamel('/creators?per_page=100'),
+  ])
+  const d = directory.data.find((creator) => creator.publicId === detail.publicId) ?? detail
+  const categories = d.creatorCategories ?? []
   return {
     type: 'creator',
-    id: d.id,
-    slug: d.slug,
-    name: d.name,
-    craft: d.craft,
-    location: d.location,
+    id: detail.publicId,
+    slug: detail.publicId,
+    name: d.user?.name ?? 'Creator',
+    craft: categories.map((category) => category.name).join(', '),
+    location: '',
     bio: d.bio,
-    skills: d.skills ?? [],
-    startingRate: d.starting_rate,
-    availability: d.availability,
-    image: d.image_url,
-    tone: d.id % 6,
-    following: !!d.following,
-    portfolio: (d.portfolio ?? []).map((w) => ({
-      id: w.id,
-      title: w.title,
-      category: w.category,
-      year: w.year,
-      description: w.description,
-      tags: w.tags ?? [],
-      image: w.image_url,
-      tone: w.id % 6,
-    })),
+    skills: categories.map((category) => category.name),
+    startingRate: '',
+    availability: '',
+    image: assetUrl(d.user?.userImage),
+    tone: Number(d.id) % 6,
+    following: false,
+    portfolio: [],
   }
 }
 
-export async function applyToTask(taskId) {
-  // BACKEND: POST /api/tasks/<id>/apply/
-  //   Creators only: 403 for brand managers, 409 if they already applied, 404 if the task is closed.
-  //   Needs: an Application model, and a notification to the brand manager.
-  if (USE_MOCK) return new Promise((resolve) => setTimeout(resolve, 600))
-  return post(`/tasks/${taskId}/apply/`)
+export const setFollowing = () => Promise.reject(new Error('Following profiles is not available in the backend yet.'))
+
+export async function fetchOwnProfile() {
+  const response = await getCamel('/me')
+  const user = response.user
+  const profile = response.profile ?? {}
+  const role = String(user.role?.name ?? user.role ?? '').toLowerCase()
+  const categories = await getCamel(role === 'brand' ? '/brandCategories' : '/creatorCategories')
+  const selectedCategories = role === 'brand' ? profile.brandCategories ?? [] : profile.creatorCategories ?? []
+  return {
+    id: user.id,
+    name: user.name ?? '',
+    email: user.email ?? '',
+    phoneNumber: user.phoneNumber ?? '',
+    address: user.address ?? '',
+    image: assetUrl(user.userImage),
+    role,
+    profileId: profile.publicId,
+    bio: profile.bio ?? '',
+    categories,
+    categoryIds: selectedCategories.map((category) => category.id),
+    profileComplete: Boolean(user.name && user.email && user.phoneNumber && user.address && profile.bio && selectedCategories.length),
+  }
 }
 
-export async function setFollowing(kind, slug, value) {
-  // BACKEND: PUT /api/<brands|creators>/<slug>/follow/ to follow, DELETE the same address to unfollow
-  if (USE_MOCK) return new Promise((resolve) => setTimeout(resolve, 300))
-  return request(`/${kind}s/${encodeURIComponent(slug)}/follow/`, { method: value ? 'PUT' : 'DELETE' })
+export async function saveOwnProfile(profile, imageFile) {
+  const userData = new FormData()
+  userData.append('name', profile.name)
+  userData.append('email', profile.email)
+  userData.append('phone_number', profile.phoneNumber)
+  userData.append('address', profile.address)
+  userData.append('_method', 'PATCH')
+  if (imageFile) userData.append('user_image', imageFile)
+
+  await upload('POST', `/users/${profile.id}`, userData)
+  const route = profile.role === 'brand' ? 'brands' : 'creators'
+  await sendCamel('PATCH', `/${route}/${profile.profileId}`, {
+    bio: profile.bio,
+    categoryIds: profile.categoryIds,
+  })
+  return fetchOwnProfile()
+}
+
+export async function submitProposal({ brandId, creatorId, campaignId, description, amount, currency, dueDate }) {
+  if (USE_MOCK) throw new Error('Proposals require a connection to the backend.')
+  return sendCamel('POST', '/proposals', {
+    ...(brandId ? { brandId } : {}),
+    ...(creatorId ? { creatorId } : {}),
+    ...(campaignId ? { campaingId: campaignId } : {}),
+    description,
+    amount: Number(amount),
+    currency,
+    dueDate,
+  })
 }

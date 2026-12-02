@@ -83,6 +83,17 @@
   transition: transform 0.9s var(--ease-out);
 }
 
+.feed-card__fallback {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: min(72%, 18rem);
+  max-height: 30%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+}
+
 .feed-card:not(.feed-card--expanded) .feed-card__media:hover .feed-card__img {
   transform: scale(1.04);
 }

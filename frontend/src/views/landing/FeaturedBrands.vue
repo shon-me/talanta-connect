@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import GlassPill from '@/components/ui/GlassPill.vue'
+import platformLogo from '@/assets/logo-on-dark.svg'
 import { useAsyncData } from '@/composables/useAsyncData'
 import { useAutoAdvance } from '@/composables/useAutoAdvance'
 import { useBrandCarousel } from '@/composables/useBrandCarousel'
@@ -53,7 +54,7 @@ useSwipe(stage, { onLeft: () => go(next), onRight: () => go(prev) })
 </script>
 
 <template>
-  <section id="brands" ref="section" class="home-section featured-brands" aria-labelledby="brands-title">
+  <section v-if="cards.length || loading || error" id="brands" ref="section" class="home-section featured-brands" aria-labelledby="brands-title">
     <header class="featured-brands__head">
       <h2 id="brands-title" class="section-title">Featured brands</h2>
       <p class="section-lead">Brands on Talanta Connect that work with creators.</p>
@@ -68,7 +69,12 @@ useSwipe(stage, { onLeft: () => go(next), onRight: () => go(prev) })
 
         <article v-for="card in cards" :key="card.key" class="featured-brands__card"
           :class="`featured-brands__card--${card.state}`" @click="onCardClick(card.state)">
-          <v-img :src="card.image" alt="" cover class="featured-brands__img" />
+          <v-img v-if="card.image" :src="card.image" alt="" cover class="featured-brands__img">
+            <template #error>
+              <img :src="platformLogo" alt="" class="featured-brands__fallback" />
+            </template>
+          </v-img>
+          <img v-else :src="platformLogo" alt="" class="featured-brands__fallback" />
           <div class="featured-brands__scrim" />
 
           <div class="featured-brands__content">
@@ -79,8 +85,7 @@ useSwipe(stage, { onLeft: () => go(next), onRight: () => go(prev) })
               <div class="featured-brands__details-inner">
                 <p class="featured-brands__tagline">{{ card.tagline }}</p>
                 <p class="featured-brands__desc">{{ card.description }}</p>
-                <!-- BACKEND: brand profile page, GET /api/brands/:slug/ (route /brands/:slug) -->
-                <v-btn color="secondary" rounded="lg" :to="`/brands/${card.slug}`">View brand</v-btn>
+                <v-btn color="secondary" rounded="lg" :to="`/brand/${card.slug}`">View brand</v-btn>
               </div>
             </div>
           </div>

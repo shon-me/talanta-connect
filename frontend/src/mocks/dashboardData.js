@@ -88,6 +88,7 @@ const PAYMENTS = {
       { id: 'p1', description: 'Unboxing video', counterparty: 'Brand 9', amount: 12000, status: 'awaiting_approval', since: ago(2), dueDate: ahead(3) },
       { id: 'p2', description: 'Destination feature', counterparty: 'Brand 6', amount: 9000, status: 'in_escrow', since: ago(4), dueDate: ahead(6) },
     ],
+    wallets: [{ id: 1, currency: 'KSH', availableBalance: 48000 }],
     methods: [
       { id: 'm1', type: 'mpesa', label: 'M-Pesa', detail: '0712 ••• 345', isDefault: true, addedAt: ago(60) },
       { id: 'm2', type: 'bank', label: 'Equity Bank', detail: '•••• 4471', isDefault: false, addedAt: ago(40) },
@@ -118,6 +119,35 @@ const PAYMENTS = {
   },
 }
 export const payments = (role) => wait(PAYMENTS[role])
+
+export function stageWithdrawal(input) {
+  const wallet = PAYMENTS.creator.wallets.find((item) => item.id === Number(input.walletId))
+  const method = PAYMENTS.creator.methods.find((item) => item.id === input.withdrawMethodId)
+  const amount = Number(input.amount)
+  if (!wallet || !method || !Number.isInteger(amount) || amount < 1 || amount > wallet.availableBalance) {
+    return Promise.reject(new Error('Choose a valid wallet and method and enter an amount within the available balance.'))
+  }
+  wallet.availableBalance -= amount
+  const withdrawal = {
+    id: `w${nextId()}`,
+    type: 'withdraw',
+    description: 'Wallet withdrawal',
+    counterparty: method.label,
+    amount,
+    status: 'staged',
+    since: new Date().toISOString(),
+    dueDate: null,
+  }
+  PAYMENTS.creator.pending.unshift(withdrawal)
+  return wait({ ok: true })
+}
+
+export function submitStagedWithdrawal(id) {
+  const withdrawal = PAYMENTS.creator.pending.find((item) => item.id === id && item.status === 'staged')
+  if (!withdrawal) return Promise.reject(new Error('That staged withdrawal is no longer available.'))
+  withdrawal.status = 'pending'
+  return wait({ ok: true })
+}
 
 const maskPhone = (phone) => `${phone.replace(/\s/g, '').slice(0, 4)} ••• ${phone.slice(-3)}`
 
@@ -277,9 +307,9 @@ let BRAND_COLLABS = {
     { id: 'q2', name: 'Creator 12', craft: 'Photographer', task: 'Campaign portraits', message: 'Studio portraits are my speciality. Happy to share samples.', appliedAt: ago(1), slug: 'creator-12' },
   ],
   creators: [
-    { id: 'k1', name: 'Creator 3', craft: 'Illustrator', task: 'Destination feature', status: 'active', amount: 9500, since: ago(14), slug: 'creator-3' },
-    { id: 'k2', name: 'Creator 5', craft: 'Photographer', task: 'Product photos', status: 'completed', amount: 12000, since: ago(30), slug: 'creator-5' },
-    { id: 'k3', name: 'Creator 2', craft: 'Video editor', task: 'Training session clips', status: 'completed', amount: 22000, since: ago(45), slug: 'creator-2' },
+    { id: 'k1', name: 'Creator 3', craft: 'Illustrator', task: 'Destination feature', status: 'active', workStatus: 'submitted', amount: 9500, since: ago(14), slug: 'creator-3' },
+    { id: 'k2', name: 'Creator 5', craft: 'Photographer', task: 'Product photos', status: 'completed', workStatus: 'approved', amount: 12000, since: ago(30), slug: 'creator-5' },
+    { id: 'k3', name: 'Creator 2', craft: 'Video editor', task: 'Training session clips', status: 'completed', workStatus: 'approved', amount: 22000, since: ago(45), slug: 'creator-2' },
   ],
 }
 export const brandCollaborations = () => wait(BRAND_COLLABS)
@@ -288,8 +318,26 @@ export function respondToRequest(id, decision) {
   const request = BRAND_COLLABS.requests.find((r) => r.id === id)
   BRAND_COLLABS.requests = BRAND_COLLABS.requests.filter((r) => r.id !== id)
   if (request && decision === 'accept') {
-    BRAND_COLLABS.creators.unshift({ id: `k${nextId()}`, name: request.name, craft: request.craft, task: request.task, status: 'active', amount: 0, since: new Date().toISOString(), slug: request.slug })
+    BRAND_COLLABS.creators.unshift({ id: `k${nextId()}`, name: request.name, craft: request.craft, task: request.task, status: 'active', workStatus: 'in_progress', amount: 0, since: new Date().toISOString(), slug: request.slug })
   }
+  return wait({ ok: true }, 250)
+}
+
+export function approveBrandWork(id) {
+  const proposal = BRAND_COLLABS.creators.find((item) => item.id === id)
+  if (!proposal || proposal.workStatus !== 'submitted') {
+    return Promise.reject(new Error('That proposal is not waiting for approval.'))
+  }
+  proposal.workStatus = 'approved'
+  PAYMENTS.brand.pending.unshift({
+    id: `p${nextId()}`,
+    description: proposal.task,
+    counterparty: proposal.name,
+    amount: proposal.amount,
+    status: 'pending',
+    since: new Date().toISOString(),
+    dueDate: null,
+  })
   return wait({ ok: true }, 250)
 }
 
@@ -299,9 +347,9 @@ let CREATOR_COLLABS = {
     { id: 'i1', name: 'Brand 9', category: 'Tech and gadgets', task: 'Unboxing video', amount: 12000, message: 'We liked your product work. Can you take this on next week?', slug: 'brand-9' },
   ],
   brands: [
-    { id: 'b1', name: 'Brand 6', category: 'Travel and tourism', task: 'Destination feature', status: 'active', amount: 9000, since: ago(10), slug: 'brand-6' },
-    { id: 'b2', name: 'Brand 4', category: 'Home and living', task: 'Campaign portraits', status: 'active', amount: 12000, since: ago(18), slug: 'brand-4' },
-    { id: 'b3', name: 'Brand 2', category: 'Food and drink', task: 'Product photos', status: 'completed', amount: 6000, since: ago(40), slug: 'brand-2' },
+    { id: 'b1', name: 'Brand 6', category: 'Travel and tourism', task: 'Destination feature', status: 'active', workStatus: 'in_progress', amount: 9000, since: ago(10), slug: 'brand-6' },
+    { id: 'b2', name: 'Brand 4', category: 'Home and living', task: 'Campaign portraits', status: 'active', workStatus: 'in_progress', amount: 12000, since: ago(18), slug: 'brand-4' },
+    { id: 'b3', name: 'Brand 2', category: 'Food and drink', task: 'Product photos', status: 'completed', workStatus: 'approved', amount: 6000, since: ago(40), slug: 'brand-2' },
   ],
 }
 export const creatorCollaborations = () => wait(CREATOR_COLLABS)
@@ -310,8 +358,17 @@ export function respondToInvite(id, decision) {
   const invite = CREATOR_COLLABS.invites.find((i) => i.id === id)
   CREATOR_COLLABS.invites = CREATOR_COLLABS.invites.filter((i) => i.id !== id)
   if (invite && decision === 'accept') {
-    CREATOR_COLLABS.brands.unshift({ id: `b${nextId()}`, name: invite.name, category: invite.category, task: invite.task, status: 'active', amount: invite.amount, since: new Date().toISOString(), slug: invite.slug })
+    CREATOR_COLLABS.brands.unshift({ id: `b${nextId()}`, name: invite.name, category: invite.category, task: invite.task, status: 'active', workStatus: 'in_progress', amount: invite.amount, since: new Date().toISOString(), slug: invite.slug })
   }
+  return wait({ ok: true }, 250)
+}
+
+export function completeCreatorWork(id) {
+  const proposal = CREATOR_COLLABS.brands.find((item) => item.id === id)
+  if (!proposal || proposal.workStatus !== 'in_progress') {
+    return Promise.reject(new Error('That proposal is not in progress.'))
+  }
+  proposal.workStatus = 'submitted'
   return wait({ ok: true }, 250)
 }
 

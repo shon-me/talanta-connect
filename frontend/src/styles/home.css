@@ -52,6 +52,16 @@
   margin-bottom: clamp(1.5rem, 4svh, 2.5rem);
 }
 
+.feed__category-filter {
+  flex: 0 1 18rem;
+}
+
+@media (max-width: 600px) {
+  .feed__category-filter {
+    flex-basis: 100%;
+  }
+}
+
 .feed__banner {
   display: flex;
   flex-wrap: wrap;

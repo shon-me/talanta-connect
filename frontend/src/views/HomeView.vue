@@ -5,6 +5,8 @@ import { feedCopy } from '@/constants/feed'
 import { useExpandableFeed } from '@/composables/useExpandableFeed'
 import { useFeed } from '@/composables/useFeed'
 import { useInView } from '@/composables/useInView'
+import { useAsyncData } from '@/composables/useAsyncData'
+import { fetchFeed, fetchFeedCategories } from '@/services/feedService'
 import { USE_MOCK } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import BrandCard from './home/BrandCard.vue'
@@ -12,25 +14,32 @@ import CreatorCard from './home/CreatorCard.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
+const mixedHome = computed(() => route.name === 'home')
 
 // DEV ONLY (mock mode): /home?as=brand, /home?as=creator or /home?as=guest to preview each feed
 if (import.meta.env.DEV && USE_MOCK && route.query.as) auth.devPreview(String(route.query.as))
 
-const copy = computed(() => feedCopy[auth.role] ?? feedCopy.guest)
+const copy = computed(() => mixedHome.value
+  ? { title: 'Creators and campaigns', lead: 'Discover creators on Talanta Connect alongside the latest active campaigns.' }
+  : feedCopy[auth.role] ?? feedCopy.guest)
 
 // ---------- data ----------
-const { items, loading, error, done, loadMore, reload } = useFeed()
-
-const filter = ref('all')
-const visible = computed(() =>
-  filter.value === 'all' ? items.value : items.value.filter((item) => item.type === filter.value),
+const { items, loading, error, done, categoryId, loadMore, reload } = useFeed((args) =>
+  fetchFeed({ ...args, mixed: mixedHome.value }),
 )
+const { data: categories, loading: categoriesLoading, error: categoriesError, reload: reloadCategories } = useAsyncData(fetchFeedCategories, [])
+
+const visible = computed(() => items.value)
 const keyOf = (item) => `${item.type}-${item.id}`
 
 // ---------- cards that open to the full row ----------
 const grid = ref(null)
 const { expandedKey, toggle, collapse } = useExpandableFeed(grid)
-watch([filter, () => auth.role], collapse)
+watch(() => auth.role, collapse)
+watch(mixedHome, () => {
+  collapse()
+  reload()
+})
 
 // ---------- endless scroll (signed-in users only: guests get a single preview page) ----------
 const sentinel = ref(null)
@@ -59,13 +68,24 @@ function openLocked(item) {
           <h1 id="feed-title" class="section-title">{{ copy.title }}</h1>
           <p class="section-lead">{{ copy.lead }}</p>
         </div>
-
-        <v-btn-toggle v-model="filter" class="feed__filter" mandatory divided variant="outlined" color="primary"
-          density="comfortable" rounded="lg">
-          <v-btn value="all">All</v-btn>
-          <v-btn value="creator">Creators</v-btn>
-          <v-btn value="brand">Brands</v-btn>
-        </v-btn-toggle>
+        <v-select
+          v-model="categoryId"
+          class="feed__category-filter"
+          :items="[{ id: null, name: 'All categories' }, ...categories]"
+          item-title="name"
+          item-value="id"
+          label="Campaign category"
+          variant="outlined"
+          density="comfortable"
+          rounded="lg"
+          :loading="categoriesLoading"
+          :error-messages="categoriesError ? 'Could not load categories.' : undefined"
+          hide-details="auto"
+        >
+          <template #append-item>
+            <v-btn v-if="categoriesError" variant="text" color="primary" @click="reloadCategories">Retry loading categories</v-btn>
+          </template>
+        </v-select>
       </header>
 
       <aside v-if="!auth.isAuthenticated" class="feed__banner">
@@ -80,9 +100,26 @@ function openLocked(item) {
       </aside>
 
       <div ref="grid" class="feed__grid" :aria-busy="loading">
-        <component :is="item.type === 'brand' ? BrandCard : CreatorCard" v-for="item in visible" :key="keyOf(item)"
-          :data-flip-id="keyOf(item)" :item="item" :expanded="expandedKey === keyOf(item)"
-          :locked="!auth.isAuthenticated" @toggle="toggle(keyOf(item))" @open="openLocked" />
+        <template v-for="item in visible" :key="keyOf(item)">
+          <CreatorCard
+            v-if="item.type === 'creator'"
+            :data-flip-id="keyOf(item)"
+            :item="item"
+            :expanded="expandedKey === keyOf(item)"
+            :locked="!auth.isAuthenticated"
+            @toggle="toggle(keyOf(item))"
+            @open="openLocked"
+          />
+          <BrandCard
+            v-else
+            :data-flip-id="keyOf(item)"
+            :item="item"
+            :expanded="expandedKey === keyOf(item)"
+            :locked="!auth.isAuthenticated"
+            @toggle="toggle(keyOf(item))"
+            @open="openLocked"
+          />
+        </template>
 
         <template v-if="loading && !items.length">
           <div v-for="n in 4" :key="n" class="feed-card feed-card--skeleton" aria-hidden="true" />
@@ -94,8 +131,8 @@ function openLocked(item) {
         <v-btn variant="text" size="small" color="primary" @click="reload">Try again</v-btn>
       </p>
 
-      <p v-else-if="!loading && !visible.length && items.length" class="feed__status">
-        Nothing to show with this filter yet.
+      <p v-else-if="!loading && !visible.length && done" class="feed__status">
+        {{ categoryId ? 'No campaigns match this category yet.' : 'No campaigns are available yet.' }}
       </p>
 
       <!-- Signed in: loads the next page when this scrolls into view -->

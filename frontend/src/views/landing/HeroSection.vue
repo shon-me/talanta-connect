@@ -7,8 +7,6 @@ const welcomeOpen = ref(false)
 
 function onSignedUp() {
   welcomeOpen.value = true
-  // BACKEND: once register returns, send the user to onboarding or "check your email",
-  // e.g. router.push({ name: 'onboarding' }) when that route exists.
 }
 </script>
 
@@ -33,7 +31,7 @@ function onSignedUp() {
     </aside>
 
     <v-snackbar v-model="welcomeOpen" color="success" timeout="5000">
-      Account created. Welcome to Talanta Connect!
+      Check your email for the account verification link.
     </v-snackbar>
   </section>
 </template>

@@ -24,6 +24,31 @@
   margin-bottom: 1rem;
 }
 
+.auth-form__verification {
+  margin-bottom: 1rem;
+}
+
+.auth-form__verification-email {
+  display: block;
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.auth-form__verification-help {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.auth-form__resend {
+  margin-top: 0.75rem;
+}
+
+.auth-form__resend-success {
+  margin-top: 0.75rem;
+}
+
 .auth-form__footer {
   margin: 1rem 0 0;
   font-size: 0.9rem;

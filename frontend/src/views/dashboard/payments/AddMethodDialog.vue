@@ -20,17 +20,21 @@ const form = reactive(blank())
 const types = computed(() => [
   { value: 'mpesa', title: 'M-Pesa' },
   { value: 'bank', title: 'Bank account' },
-  ...(props.role === 'brand' ? [{ value: 'card', title: 'Card' }] : []),
 ])
 
 watch(() => props.modelValue, (open) => { if (open) Object.assign(form, blank()) })
 
 async function save() {
-  if (form.type !== 'card') {
-    const { valid } = await formRef.value.validate()
-    if (!valid) return
-  }
-  const { ok, value } = await run(() => addPaymentMethod(props.role, { ...form }), 'Method added.')
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+  const details = form.type === 'mpesa'
+    ? { phone: form.phone, accountName: form.accountName }
+    : { bankName: form.bankName, accountName: form.accountName, accountNumber: form.accountNumber }
+  const { ok, value } = await run(() => addPaymentMethod(props.role, {
+    type: form.type,
+    details,
+    isDefault: false,
+  }), 'Method added.')
   if (ok) {
     emit('added', value)
     emit('update:modelValue', false)
@@ -57,16 +61,12 @@ async function save() {
           <v-text-field v-model="form.accountNumber" label="Account number" inputmode="numeric" :rules="[rules.required('Account number'), rules.digits(6, 20)]" variant="outlined" density="comfortable" rounded="lg" />
         </template>
 
-        <p v-else class="dash-note">
-          Card details are entered in our payment partner's secure form, so they never pass through Talanta Connect.
-        </p>
-
-        <p v-if="form.type !== 'card'" class="dash-note">We keep only the last digits on screen. A new method may be checked before it is first used.</p>
+        <p class="dash-note">Details are stored by the backend and masked here after saving.</p>
 
         <div class="dash-form__actions">
           <v-btn variant="text" @click="emit('update:modelValue', false)">Cancel</v-btn>
           <v-btn type="submit" color="secondary" size="large" rounded="lg" :loading="busy">
-            {{ form.type === 'card' ? 'Continue to secure form' : 'Add method' }}
+            Add method
           </v-btn>
         </div>
       </v-form>

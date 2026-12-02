@@ -1,6 +1,9 @@
 <script setup>
 import GlassPill from '@/components/ui/GlassPill.vue'
-// Static section: no data needed. Copy is placeholder, replace with your team's wording.
+import { useAsyncData } from '@/composables/useAsyncData';
+import { fetchCTA } from '@/services/ctaService';
+
+const { data: callToAction, error, reload } = useAsyncData(fetchCTA)
 </script>
 
 <template>
@@ -14,9 +17,9 @@ import GlassPill from '@/components/ui/GlassPill.vue'
     <span class="blob blob-3" aria-hidden="true" />
 
     <div class="join-cta__inner">
-      <h2 id="join-title" class="join-cta__title">Your next collaboration starts with a profile</h2>
+      <h2 id="join-title" class="join-cta__title">{{ callToAction.title }}</h2>
       <p class="join-cta__lead">
-        Join Talanta Connect to share your work, meet brands that hire and grow alongside other creators.
+        {{ callToAction.description }}
       </p>
 
       <div class="join-cta__perks">

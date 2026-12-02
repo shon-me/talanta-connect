@@ -3,11 +3,9 @@ import BackButton from '@/components/ui/BackButton.vue'
 import FeedGrid from '@/components/feed/FeedGrid.vue'
 import { useProfile } from '@/composables/useProfile'
 import { fetchBrandProfile } from '@/services/profileService' // BACKEND: brand profile (see service)
-import { useAuthStore } from '@/stores/auth'
 import BrandProfileCard from './profile/BrandProfileCard.vue'
 import TaskCard from './profile/TaskCard.vue'
 
-const auth = useAuthStore()
 const { profile, loading, error, reload } = useProfile(fetchBrandProfile)
 </script>
 
@@ -46,7 +44,6 @@ const { profile, loading, error, reload } = useProfile(fetchBrandProfile)
               :key="task.id"
               :data-flip-id="`task-${task.id}`"
               :task="task"
-              :can-apply="auth.role === 'creator'"
               :expanded="expandedKey === `task-${task.id}`"
               @toggle="toggle(`task-${task.id}`)"
             />

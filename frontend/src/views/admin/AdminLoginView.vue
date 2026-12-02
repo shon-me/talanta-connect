@@ -11,7 +11,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const formRef = ref(null)
-const form = reactive({ email: '', password: '', code: '' })
+const form = reactive({ email: '', password: '' })
 const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
@@ -53,8 +53,6 @@ async function submit() {
             rounded="lg"
             @click:append-inner="showPassword = !showPassword"
           />
-          <v-text-field v-model="form.code" label="6 digit code from your authenticator app" inputmode="numeric" autocomplete="one-time-code" maxlength="6" :rules="[rules.required('Code'), rules.digits(6, 6)]" variant="outlined" density="comfortable" rounded="lg" />
-
           <v-alert v-if="error" class="auth-form__error" type="error" variant="flat" density="compact">{{ error }}</v-alert>
 
           <v-btn type="submit" color="secondary" size="large" rounded="lg" block :loading="loading">Sign in</v-btn>

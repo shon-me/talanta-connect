@@ -2,16 +2,17 @@
 import GlassPill from '@/components/ui/GlassPill.vue'
 import { useAsyncData } from '@/composables/useAsyncData'
 import { useExpandingCards } from '@/composables/useExpandingCards'
-import { fetchFeaturedCreators } from '@/services/creatorService' // BACKEND: featured creators (see service)
+import { fetchFeaturedCreators } from '@/services/creatorService'
+import platformLogo from '@/assets/logo-on-dark.svg'
 
-const { data: creators, error, reload } = useAsyncData(fetchFeaturedCreators)
+const { data: creators, loading, error, reload } = useAsyncData(fetchFeaturedCreators)
 
 const { expandedId, expandedPos, toggle, collapse, onPointerDown, onPointerLeave, onFocusOut } =
   useExpandingCards(creators)
 </script>
 
 <template>
-  <section id="creators" class="home-section featured-creators" aria-labelledby="creators-title">
+  <section v-if="creators.length || loading || error" id="creators" class="home-section featured-creators" aria-labelledby="creators-title">
     <div class="section-inner">
       <header class="featured-creators__head">
         <div>
@@ -22,7 +23,7 @@ const { expandedId, expandedPos, toggle, collapse, onPointerDown, onPointerLeave
         <v-btn variant="outlined" color="primary" rounded="lg" to="/creators">See all creators</v-btn>
       </header>
 
-      <div
+      <div v-if="creators.length"
         class="featured-creators__grid"
         :class="expandedPos && [
           `featured-creators__grid--col-${expandedPos.col}`,
@@ -41,7 +42,12 @@ const { expandedId, expandedPos, toggle, collapse, onPointerDown, onPointerLeave
           @focusout="onFocusOut($event, creator.id)"
           @keydown.esc="collapse"
         >
-          <v-img :src="creator.image" alt="" cover class="creator-card__img" />
+          <v-img v-if="creator.image" :src="creator.image" alt="" cover class="creator-card__img">
+            <template #error>
+              <img :src="platformLogo" alt="" class="creator-card__fallback" />
+            </template>
+          </v-img>
+          <img v-else :src="platformLogo" alt="" class="creator-card__fallback" />
           <div class="creator-card__scrim" />
 
           <button
@@ -65,14 +71,16 @@ const { expandedId, expandedPos, toggle, collapse, onPointerDown, onPointerLeave
                     {{ skill }}
                   </GlassPill>
                 </div>
-                <!-- BACKEND: creator profile page, GET /api/creators/:slug/ (route /creators/:slug) -->
-                <v-btn color="secondary" size="small" rounded="lg" :to="`/creators/${creator.slug}`">
+                <v-btn color="secondary" size="small" rounded="lg" :to="`/creator/${creator.slug}`">
                   View profile
                 </v-btn>
               </div>
             </div>
           </div>
         </article>
+      </div>
+      <div v-else-if="loading" class="featured-creators__loading" aria-label="Loading featured creators">
+        <v-progress-circular indeterminate color="primary" />
       </div>
 
       <p v-if="error" class="featured-creators__status" role="alert">

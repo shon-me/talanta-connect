@@ -1,38 +1,57 @@
-// Creator only: brand collaborations and the scope of work editor.
 import { getCamel, sendCamel, USE_MOCK } from './api'
 import * as mock from '@/mocks/dashboardData'
 
-export const fetchCreatorCollaborations = () => {
-  // BACKEND: GET /api/creator/collaborations/
-  //   -> { invites: [ { id, name, category, task, amount, message, slug } ],
-  //        brands: [ { id, name, category, task, status: 'active'|'completed', amount, since, slug } ] }
-  return USE_MOCK ? mock.creatorCollaborations() : getCamel('/creator/collaborations/')
+const items = (response) => response?.data ?? response ?? []
+
+export const fetchCreatorCollaborations = async () => {
+  if (USE_MOCK) return mock.creatorCollaborations()
+  const response = await getCamel('/proposals?per_page=100')
+  const proposals = items(response)
+  return {
+    invites: proposals
+      .filter((proposal) => proposal.initiatedBy === 'brand' && proposal.status === 'pending')
+      .map((proposal) => ({
+        id: proposal.publicId,
+        name: proposal.brand?.user?.name ?? 'Brand',
+        category: '',
+        task: proposal.campaign?.title ?? 'Direct proposal',
+        amount: proposal.amount,
+        currency: proposal.currency,
+        message: proposal.description,
+        slug: proposal.brand?.publicId,
+      })),
+    brands: proposals
+      .filter((proposal) => proposal.status === 'accepted')
+      .map((proposal) => ({
+        id: proposal.publicId,
+        name: proposal.brand?.user?.name ?? 'Brand',
+        category: '',
+        task: proposal.campaign?.title ?? 'Direct proposal',
+        workStatus: proposal.workStatus ?? 'in_progress',
+        paymentStatus: proposal.transactions?.find((transaction) => transaction.type === 'payment')?.status ?? null,
+        amount: proposal.amount,
+        currency: proposal.currency,
+        since: proposal.updatedAt,
+        slug: proposal.brand?.publicId,
+      })),
+  }
 }
 
-export const answerInvite = (id, decision) =>
-  // BACKEND: POST /api/creator/collaborations/invites/<id>/   body -> { decision: 'accept'|'decline' }
-  USE_MOCK ? mock.respondToInvite(id, decision) : sendCamel('POST', `/creator/collaborations/invites/${id}/`, { decision })
-
-export const fetchScopes = () => {
-  // BACKEND: GET /api/creator/scopes/
-  //   -> { scopes: [ { id, brand, title, summary, deliverables: [ { id, text } ], price, dueDate,
-  //                    revisions, status: 'draft'|'sent'|'approved' } ],
-  //        brands: [string] }   brands = the brands the creator can write a scope for
-  return USE_MOCK ? mock.scopes() : getCamel('/creator/scopes/')
+export const answerInvite = (id, decision) => {
+  if (USE_MOCK) return mock.respondToInvite(id, decision)
+  return sendCamel('POST', `/proposals/${id}/responses`, {
+    action: decision === 'decline' ? 'reject' : decision,
+    message: decision === 'accept' ? 'Proposal accepted.' : 'Proposal rejected.',
+  })
 }
 
-export const saveScope = (scope) =>
-  // BACKEND: POST /api/creator/scopes/ to create, PATCH /api/creator/scopes/<id>/ to change (draft only)
-  USE_MOCK
-    ? mock.saveScope(scope)
-    : scope.id
-      ? sendCamel('PATCH', `/creator/scopes/${scope.id}/`, scope)
-      : sendCamel('POST', '/creator/scopes/', scope)
+export const completeProposalWork = (id) => {
+  if (USE_MOCK) return mock.completeCreatorWork(id)
+  return sendCamel('POST', `/proposals/${id}/complete`)
+}
 
-export const deleteScope = (id) =>
-  // BACKEND: DELETE /api/creator/scopes/<id>/   (drafts only)
-  USE_MOCK ? mock.removeScope(id) : sendCamel('DELETE', `/creator/scopes/${id}/`)
-
-export const submitScope = (id) =>
-  // BACKEND: POST /api/creator/scopes/<id>/send/   locks it for editing and asks the brand to approve it
-  USE_MOCK ? mock.sendScope(id) : sendCamel('POST', `/creator/scopes/${id}/send/`)
+const unavailableScopes = () => Promise.reject(new Error('Scope management is not available in the backend yet.'))
+export const fetchScopes = unavailableScopes
+export const saveScope = unavailableScopes
+export const deleteScope = unavailableScopes
+export const submitScope = unavailableScopes

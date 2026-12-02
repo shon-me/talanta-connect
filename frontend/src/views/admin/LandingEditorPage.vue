@@ -12,13 +12,36 @@ const { data, loading, error, reload } = useAsyncData(fetchLandingContent, null)
 const { busy, run } = useAction()
 
 const formRef = ref(null)
-const form = reactive({ hero: [], cta: { title: '', lead: '' }, featuredBrandIds: [], featuredCreatorIds: [] })
+const form = reactive({ hero: [], cta: { id: null, title: '', lead: '' }, featuredBrandIds: [], featuredCreatorIds: [] })
 const saved = ref('')
 
-const snapshot = () => JSON.stringify({ hero: form.hero, cta: form.cta, b: form.featuredBrandIds, c: form.featuredCreatorIds })
+const fileValue = (value) => {
+  const file = Array.isArray(value) ? value[0] : value
+  return file ? [file.name, file.size, file.lastModified] : null
+}
+const snapshot = () => JSON.stringify({
+  hero: form.hero.map((slide) => ({
+    id: slide.id,
+    title: slide.title,
+    subtitle: slide.subtitle,
+    sortOrder: slide.sortOrder,
+    isActive: slide.isActive,
+    removed: slide.removed,
+    videoFile: fileValue(slide.videoFile),
+    posterFile: fileValue(slide.posterFile),
+  })),
+  cta: form.cta,
+  b: form.featuredBrandIds,
+  c: form.featuredCreatorIds,
+})
 watch(data, (d) => {
   if (!d) return
-  Object.assign(form, { hero: d.hero, cta: d.cta, featuredBrandIds: d.featuredBrandIds, featuredCreatorIds: d.featuredCreatorIds })
+  Object.assign(form, {
+    hero: d.hero.map((slide) => ({ ...slide, removed: false })),
+    cta: { ...d.cta },
+    featuredBrandIds: [...d.featuredBrandIds],
+    featuredCreatorIds: [...d.featuredCreatorIds],
+  })
   saved.value = snapshot()
 })
 const changed = computed(() => !!data.value && snapshot() !== saved.value)
@@ -27,11 +50,54 @@ async function save() {
   const { valid } = await formRef.value.validate()
   if (!valid) return
   const { ok } = await run(
-    () => saveLandingContent({ hero: form.hero, cta: form.cta, featuredBrandIds: form.featuredBrandIds, featuredCreatorIds: form.featuredCreatorIds }),
+    () => saveLandingContent({
+      hero: form.hero.filter((slide) => !slide.removed),
+      removedHeroIds: form.hero.filter((slide) => slide.removed && slide.id).map((slide) => slide.id),
+      cta: form.cta,
+      featuredBrandIds: form.featuredBrandIds,
+      featuredCreatorIds: form.featuredCreatorIds,
+      featuredBrandEntries: data.value.featuredBrandEntries,
+      featuredCreatorEntries: data.value.featuredCreatorEntries,
+    }),
     'Landing page updated.',
   )
-  if (ok) saved.value = snapshot()
+  if (ok) await reload()
 }
+
+function addSlide() {
+  form.hero.push({
+    id: null,
+    title: '',
+    subtitle: '',
+    sortOrder: form.hero.length,
+    isActive: true,
+    videoPath: '',
+    posterPath: '',
+    videoUrl: '',
+    posterUrl: '',
+    videoFile: null,
+    posterFile: null,
+    removed: false,
+  })
+}
+
+function removeSlide(slide) {
+  if (slide.id) slide.removed = true
+  else form.hero = form.hero.filter((item) => item !== slide)
+}
+
+function fileRules(slide, label, maxBytes, types) {
+  return [(value) => {
+    const file = Array.isArray(value) ? value[0] : value
+    if (!file && slide.id) return true
+    if (!file) return `${label} is required.`
+    if (!types.includes(file.type)) return `Choose a supported ${label.toLowerCase()} file.`
+    if (file.size > maxBytes) return `${label} must be no larger than ${maxBytes / 1024 / 1024} MB.`
+    return true
+  }]
+}
+
+const visibleHero = computed(() => form.hero.filter((slide) => !slide.removed))
 </script>
 
 <template>
@@ -42,12 +108,47 @@ async function save() {
 
   <LoadState :loading="loading" :error="error" @retry="reload">
     <v-form v-if="data" ref="formRef" class="dash-stack" validate-on="blur" @submit.prevent="save">
-      <DashCard title="Hero slides" subtitle="The text over each video at the top of the page. The videos are managed in the media library.">
-        <div v-for="(slide, i) in form.hero" :key="slide.id" class="dash-form dash-form--block">
-          <p class="dash-form__label">Slide {{ i + 1 }}</p>
+      <DashCard title="Hero slides" subtitle="Upload MP4, WebM, or MOV videos (up to 50 MB) and JPG/PNG posters (up to 2 MB), then enter the title and supporting text shown over each video.">
+        <template #actions>
+          <v-btn color="secondary" rounded="lg" prepend-icon="mdi-plus" @click="addSlide">Add slide</v-btn>
+        </template>
+
+        <div v-for="(slide, i) in visibleHero" :key="slide.id ?? `new-${i}`" class="dash-form dash-form--block">
+          <div class="d-flex align-center justify-space-between">
+            <p class="dash-form__label mb-0">Slide {{ i + 1 }}</p>
+            <v-btn variant="text" color="error" prepend-icon="mdi-delete-outline" @click="removeSlide(slide)">Remove</v-btn>
+          </div>
+          <div v-if="slide.videoUrl || slide.posterUrl" class="dash-grid dash-grid--cards">
+            <video v-if="slide.videoUrl" :src="slide.videoUrl" :poster="slide.posterUrl" controls muted playsinline class="landing-editor__video" />
+            <img v-if="slide.posterUrl" :src="slide.posterUrl" alt="Current carousel poster" class="landing-editor__poster">
+          </div>
+          <v-file-input
+            v-model="slide.videoFile"
+            :label="slide.id ? 'Replace video (optional)' : 'Video (required)'"
+            accept="video/mp4,video/webm,video/quicktime"
+            :rules="fileRules(slide, 'Video', 50 * 1024 * 1024, ['video/mp4', 'video/webm', 'video/quicktime'])"
+            prepend-icon="mdi-video-outline"
+            variant="outlined"
+            density="comfortable"
+            rounded="lg"
+            show-size
+          />
+          <v-file-input
+            v-model="slide.posterFile"
+            :label="slide.id ? 'Replace poster image (optional)' : 'Poster image (required)'"
+            accept="image/jpeg,image/png"
+            :rules="fileRules(slide, 'Poster image', 2 * 1024 * 1024, ['image/jpeg', 'image/png'])"
+            prepend-icon="mdi-image-outline"
+            variant="outlined"
+            density="comfortable"
+            rounded="lg"
+            show-size
+          />
           <v-text-field v-model="slide.title" label="Title" :rules="[rules.required('Title')]" variant="outlined" density="comfortable" rounded="lg" />
-          <v-textarea v-model="slide.subtitle" label="Text under the title" rows="2" auto-grow :rules="[rules.required('Text')]" variant="outlined" density="comfortable" rounded="lg" />
+          <v-textarea v-model="slide.subtitle" label="Supporting text" rows="2" auto-grow :rules="[rules.required('Supporting text')]" variant="outlined" density="comfortable" rounded="lg" />
+          <v-switch v-model="slide.isActive" label="Show slide" color="secondary" hide-details />
         </div>
+        <p v-if="!visibleHero.length" class="dash-note">No slides yet. Add one to start building the hero carousel.</p>
       </DashCard>
 
       <DashCard title="Featured brands" subtitle="Shown in the carousel. The first one you pick comes first.">
@@ -67,3 +168,14 @@ async function save() {
     </v-form>
   </LoadState>
 </template>
+
+<style scoped>
+.landing-editor__video,
+.landing-editor__poster {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+</style>

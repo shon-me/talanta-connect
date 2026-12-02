@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { USE_MOCK } from '@/services/api'
+import { post, USE_MOCK } from '@/services/api'
 import { fetchCurrentUser } from '@/services/authService'
 
 const DEV_KEY = 'tc_dev_as'
@@ -9,15 +9,21 @@ const DEV_KEY = 'tc_dev_as'
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null) // { id, fullName, email, role }  role: 'creator' | 'brand'
   const isAuthenticated = computed(() => !!user.value)
-  const role = computed(() => user.value?.role ?? 'guest') // 'creator' | 'brand' | 'guest'
+  const role = computed(() => user.value?.role ?? 'guest') // 'creator' | 'brand' | 'administrator' | 'guest'
+  const needsProfileSetup = computed(() =>
+    ['brand', 'creator'].includes(role.value) && !user.value?.profileComplete,
+  )
 
   function setUser(value) {
     user.value = value
   }
 
   async function logout() {
-    // BACKEND: POST /api/auth/logout/  (blacklist the refresh token or clear the session cookie)
+    if (!USE_MOCK && localStorage.getItem('token')) {
+      await post('/logout-user')
+    }
     user.value = null
+    localStorage.removeItem('token')
     if (USE_MOCK) sessionStorage.removeItem(DEV_KEY)
   }
 
@@ -26,7 +32,9 @@ export const useAuthStore = defineStore('auth', () => {
   // The choice is kept for the browser tab, so a refresh does not log you out.
   function devPreview(as) {
     user.value = as === 'brand' || as === 'creator'
-      ? { id: 0, fullName: `Preview ${as}`, email: '', role: as }
+      ? { id: 0, fullName: `Preview ${as}`, email: '', role: as, profileComplete: true }
+      : ['staff', 'administrator'].includes(as)
+        ? { id: 0, fullName: `Preview ${as}`, email: '', role: as, profileComplete: true }
       : null
     sessionStorage.setItem(DEV_KEY, as)
   }
@@ -42,13 +50,18 @@ export const useAuthStore = defineStore('auth', () => {
         return
       }
       try {
-        user.value = await fetchCurrentUser() // BACKEND: GET /api/auth/me/
+        if (!localStorage.getItem('token')) {
+          setUser(null)
+          return
+        }
+        setUser(await fetchCurrentUser())
       } catch {
-        user.value = null
+        // user.value = null
+        setUser( null )
       }
     })()
     return restoring
   }
 
-  return { user, isAuthenticated, role, setUser, logout, devPreview, restore }
+  return { user, isAuthenticated, role, needsProfileSetup, setUser, logout, devPreview, restore }
 })

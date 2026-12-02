@@ -1,11 +1,12 @@
 <script setup>
 import GlassPill from '@/components/ui/GlassPill.vue'
+import platformLogo from '@/assets/logo-on-dark.svg'
 
 // Shared shell for every card in the app: image, text overlay, and a panel that opens beside it.
 // Used for brand, creator, task and portfolio cards.
 defineProps({
   name: { type: String, required: true },
-  image: { type: String, default: '' },        // set by the brand manager / creator in their dashboard
+  image: { type: String, default: '' },
   tone: { type: Number, default: 0 },          // 0 to 5: placeholder colour until there is an image
   kind: { type: String, default: 'item' },     // brand | creator | task | work
   label: { type: String, default: '' },        // small pill at the top of the image
@@ -29,7 +30,12 @@ const emit = defineEmits(['toggle'])
     @keydown.esc="expanded && !pinned && emit('toggle')"
   >
     <div class="feed-card__media">
-      <v-img :src="image || undefined" alt="" cover class="feed-card__img" />
+      <v-img v-if="image" :src="image" alt="" cover class="feed-card__img">
+        <template #error>
+          <img :src="platformLogo" alt="" class="feed-card__fallback" />
+        </template>
+      </v-img>
+      <img v-else :src="platformLogo" alt="" class="feed-card__fallback" />
       <div class="feed-card__scrim" />
 
       <button

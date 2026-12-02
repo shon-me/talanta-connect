@@ -3,6 +3,7 @@
 
 export const navLinks = [
   { label: 'Home', to: '/', icon: 'mdi-home-outline', exact: true },
+  { label: 'Campaigns', to: '/campaigns', icon: 'mdi-bullhorn-outline' },
   { label: 'Brands', to: '/brands', icon: 'mdi-storefront-outline' },
   { label: 'Creators', to: '/creators', icon: 'mdi-palette-outline' },
   { label: 'About', to: '/about', icon: 'mdi-information-outline' },
@@ -12,6 +13,7 @@ export const footerColumns = [
   {
     title: 'Explore',
     links: [
+      { label: 'Campaigns', to: '/campaigns' },
       { label: 'Brands', to: '/brands' },
       { label: 'Creators', to: '/creators' },
       { label: 'Join the community', to: '/signup' },

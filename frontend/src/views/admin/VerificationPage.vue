@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import ConfirmDialog from '@/components/dashboard/ConfirmDialog.vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
@@ -8,119 +8,63 @@ import PageHeader from '@/components/dashboard/PageHeader.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
-import { decideVerification, fetchVerificationQueue } from '@/services/adminService' // BACKEND: verification (see service)
-import { formatRelative } from '@/utils/format'
+import { deactivateUser, fetchUsers } from '@/services/adminService'
+import { useAuthStore } from '@/stores/auth'
 
-const { data: queue, loading, error, reload } = useAsyncData(fetchVerificationQueue, [])
+const auth = useAuthStore()
+const search = ref('')
+const { data, loading, error, reload } = useAsyncData(() => fetchUsers(), { items: [], total: 0 })
 const { busy, run } = useAction()
-
-const kind = ref('all')
-const status = ref('pending')
-const shown = computed(() =>
-  queue.value.filter((v) => (kind.value === 'all' || v.kind === kind.value) && (status.value === 'all' || v.status === status.value)),
-)
-const waiting = computed(() => queue.value.filter((v) => v.status === 'pending').length)
-
-const DOC_ICONS = { image: 'mdi-image-outline', pdf: 'mdi-file-pdf-box', link: 'mdi-link-variant' }
-
 const target = ref(null)
-const approveOpen = ref(false)
-const rejectOpen = ref(false)
-const reject = reactive({ reason: '' })
+const confirmOpen = ref(false)
+const shown = computed(() => data.value.items.filter((user) =>
+  `${user.name} ${user.email} ${user.roleName}`.toLowerCase().includes(search.value.trim().toLowerCase()),
+))
 
-function askApprove(item) {
-  target.value = item
-  approveOpen.value = true
-}
-
-function askReject(item) {
-  target.value = item
-  reject.reason = ''
-  rejectOpen.value = true
-}
-
-async function decide(decision, reason = '') {
-  const item = target.value
-  const { ok } = await run(
-    () => decideVerification(item.id, decision, reason),
-    decision === 'approve' ? `${item.name} is now verified.` : `${item.name} was rejected.`,
-  )
+async function confirmDeactivate() {
+  const user = target.value
+  const { ok } = await run(() => deactivateUser(user.id), `${user.name}'s account was deactivated.`)
   if (ok) {
-    item.status = decision === 'approve' ? 'approved' : 'rejected'
-    item.reason = reason
-    approveOpen.value = false
-    rejectOpen.value = false
+    user.active = false
+    confirmOpen.value = false
   }
 }
 </script>
 
 <template>
-  <PageHeader title="Verification" :lead="`${waiting} waiting for a decision. Check the documents, then approve or reject.`" />
-
+  <PageHeader title="User accounts" :lead="`${data.total} accounts on the platform. Staff can review accounts; Administrators can deactivate them.`" />
   <LoadState :loading="loading" :error="error" @retry="reload">
-    <div class="dash-toolbar">
-      <v-btn-toggle v-model="kind" mandatory divided variant="outlined" color="primary" density="comfortable" rounded="lg">
-        <v-btn value="all">Everyone</v-btn>
-        <v-btn value="creator">Creators</v-btn>
-        <v-btn value="brand">Brands</v-btn>
-      </v-btn-toggle>
-      <v-btn-toggle v-model="status" mandatory divided variant="outlined" color="primary" density="comfortable" rounded="lg">
-        <v-btn value="pending">Pending</v-btn>
-        <v-btn value="approved">Approved</v-btn>
-        <v-btn value="rejected">Rejected</v-btn>
-        <v-btn value="all">All</v-btn>
-      </v-btn-toggle>
-    </div>
-
-    <div v-if="shown.length" class="dash-stack">
-      <DashCard v-for="v in shown" :key="v.id">
-        <div class="dash-item">
-          <div class="dash-item__head">
-            <div>
-              <h3 class="dash-item__title">{{ v.name }} <v-chip size="x-small" variant="outlined" class="ml-1">{{ v.kind }}</v-chip></h3>
-              <p class="dash-item__sub">{{ v.email }} · sent {{ formatRelative(v.submittedAt) }}</p>
-            </div>
-            <StatusChip :status="v.status" />
-          </div>
-
-          <p v-if="v.notes" class="dash-item__text">{{ v.notes }}</p>
-
-          <!-- BACKEND: each document opens through a short-lived signed link, never a public address -->
-          <div class="dash-chips">
-            <v-chip v-for="d in v.documents" :key="d.name" size="small" variant="tonal" color="primary" :prepend-icon="DOC_ICONS[d.type]">{{ d.name }}</v-chip>
-          </div>
-
-          <p v-if="v.status === 'rejected' && v.reason" class="dash-note">Reason: {{ v.reason }}</p>
-
-          <div v-if="v.status === 'pending'" class="dash-item__actions">
-            <v-btn color="secondary" rounded="lg" size="small" prepend-icon="mdi-check" @click="askApprove(v)">Approve</v-btn>
-            <v-btn variant="outlined" color="error" rounded="lg" size="small" prepend-icon="mdi-close" @click="askReject(v)">Reject</v-btn>
-          </div>
-        </div>
-      </DashCard>
-    </div>
-    <EmptyState v-else icon="mdi-shield-check-outline" title="Nothing here" text="No requests match these filters." />
+    <DashCard>
+      <div class="dash-toolbar">
+        <v-text-field v-model="search" class="dash-toolbar__search" placeholder="Search accounts" aria-label="Search accounts" prepend-inner-icon="mdi-magnify" variant="outlined" density="comfortable" rounded="lg" hide-details clearable />
+        <v-btn variant="outlined" color="primary" rounded="lg" @click="reload">Refresh</v-btn>
+      </div>
+      <div v-if="shown.length" class="dash-table-wrap">
+        <table class="dash-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th v-if="auth.role === 'administrator'">Actions</th></tr></thead>
+          <tbody>
+            <tr v-for="user in shown" :key="user.id">
+              <td>{{ user.name }}</td>
+              <td>{{ user.email }}</td>
+              <td>{{ user.roleName }}</td>
+              <td><StatusChip :status="user.active ? 'active' : 'denied'" :label="user.active ? 'Active' : 'Inactive'" /></td>
+              <td v-if="auth.role === 'administrator'">
+                <v-btn v-if="user.active && user.id !== auth.user?.id" size="small" variant="outlined" color="error" @click="target = user; confirmOpen = true">Deactivate</v-btn>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <EmptyState v-else icon="mdi-account-search-outline" title="No accounts found" />
+    </DashCard>
   </LoadState>
-
   <ConfirmDialog
-    v-model="approveOpen"
-    title="Approve this request?"
-    :text="target ? `${target.name} will get the verified badge and a notification.` : ''"
-    confirm-label="Approve"
-    :busy="busy"
-    @confirm="decide('approve')"
-  />
-
-  <ConfirmDialog
-    v-model="rejectOpen"
-    title="Reject this request?"
-    text="The reason is sent to them so they can fix it and try again."
-    confirm-label="Reject"
+    v-model="confirmOpen"
+    title="Deactivate this account?"
+    :text="target ? `${target.name} will no longer be able to access the platform.` : ''"
+    confirm-label="Deactivate"
     danger
     :busy="busy"
-    :disabled="!reject.reason.trim()"
-    @confirm="decide('reject', reject.reason.trim())"
-  >
-    <v-textarea v-model="reject.reason" label="Reason (required)" rows="2" auto-grow variant="outlined" density="comfortable" rounded="lg" class="mt-3" />
-  </ConfirmDialog>
+    @confirm="confirmDeactivate"
+  />
 </template>

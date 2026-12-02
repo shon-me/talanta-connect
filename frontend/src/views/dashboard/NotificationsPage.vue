@@ -5,6 +5,7 @@ import EmptyState from '@/components/dashboard/EmptyState.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
 import { useAction } from '@/composables/useAction'
+import { useStableDashboardPanel } from '@/composables/useStableDashboardPanel'
 import { TYPE_ICONS } from '@/constants/dashboardNav'
 import { sendAnnouncement } from '@/services/adminService' // BACKEND: announcements (see service)
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +19,8 @@ const notes = useNotificationStore()
 const filter = ref('all')
 
 const shown = computed(() => (filter.value === 'unread' ? notes.items.filter((n) => !n.read) : notes.items))
+const resultsPanel = ref(null)
+const resultsStyle = useStableDashboardPanel(resultsPanel, shown)
 
 // ---------- reminders ----------
 const reminderOpen = ref(false)
@@ -72,20 +75,22 @@ async function announce() {
           </v-btn-toggle>
         </template>
 
-        <ul v-if="shown.length" class="dash-list">
-          <li v-for="n in shown" :key="n.id">
-            <button type="button" class="dash-list__item dash-list__item--button" :class="{ 'dash-list__item--unread': !n.read }" @click="notes.markRead(auth.role, n.id)">
-              <v-icon :icon="TYPE_ICONS[n.type] ?? TYPE_ICONS.system" />
-              <div class="dash-list__main">
-                <p class="dash-list__title">{{ n.title }}</p>
-                <p class="dash-list__meta">{{ n.body }}</p>
-              </div>
-              <span class="dash-list__side">{{ formatRelative(n.time) }}</span>
-              <span v-if="!n.read" class="dash-dot" aria-label="Unread" />
-            </button>
-          </li>
-        </ul>
-        <EmptyState v-else icon="mdi-bell-check-outline" :title="filter === 'unread' ? 'You are all caught up' : 'No notifications yet'" />
+        <div ref="resultsPanel" :style="resultsStyle">
+          <ul v-if="shown.length" class="dash-list">
+            <li v-for="n in shown" :key="n.id">
+              <button type="button" class="dash-list__item dash-list__item--button" :class="{ 'dash-list__item--unread': !n.read }" @click="notes.markRead(auth.role, n.id)">
+                <v-icon :icon="TYPE_ICONS[n.type] ?? TYPE_ICONS.system" />
+                <div class="dash-list__main">
+                  <p class="dash-list__title">{{ n.title }}</p>
+                  <p class="dash-list__meta">{{ n.body }}</p>
+                </div>
+                <span class="dash-list__side">{{ formatRelative(n.time) }}</span>
+                <span v-if="!n.read" class="dash-dot" aria-label="Unread" />
+              </button>
+            </li>
+          </ul>
+          <EmptyState v-else icon="mdi-bell-check-outline" :title="filter === 'unread' ? 'You are all caught up' : 'No notifications yet'" />
+        </div>
       </DashCard>
 
       <DashCard title="Reminders">

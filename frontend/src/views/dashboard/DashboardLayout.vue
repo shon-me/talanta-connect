@@ -1,12 +1,11 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppLogo from '@/components/ui/AppLogo.vue'
-import { ADMIN_BASE, DASHBOARD_BASE, DASHBOARD_LABEL, dashboardNav } from '@/constants/dashboardNav'
+import { DASHBOARD_BASE, DASHBOARD_LABEL, dashboardNav } from '@/constants/dashboardNav'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
-import { useNotificationStore } from '@/stores/notifications'
 
 // One layout for the creator, brand and admin dashboards. The normal app bar and footer are switched
 // off for these routes (see App.vue); this side panel replaces them.
@@ -17,24 +16,24 @@ const props = defineProps({
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const notes = useNotificationStore()
 const { mdAndUp } = useDisplay()
 const { open: toastOpen, message: toastMessage, color: toastColor } = useToast()
 
 const drawer = ref(true) // only used on small screens
 const base = computed(() => DASHBOARD_BASE[props.kind])
 const items = computed(() =>
-  dashboardNav[props.kind].map((item) => ({ ...item, to: item.path ? `${base.value}/${item.path}` : base.value })),
+  dashboardNav[props.kind]
+    .filter((item) => !item.roles || item.roles.includes(auth.role))
+    .map((item) => ({ ...item, to: item.path ? `${base.value}/${item.path}` : base.value })),
 )
 const name = computed(() => auth.user?.fullName || 'Account')
 const initial = computed(() => name.value.trim()[0]?.toUpperCase() ?? '?')
 
-onMounted(() => notes.load(props.kind))
 watch(() => route.fullPath, () => { drawer.value = true})
 
 async function logout() {
   await auth.logout()
-  router.push(props.kind === 'admin' ? `${ADMIN_BASE}/login` : '/')
+  router.push('/')
 }
 </script>
 
@@ -72,13 +71,6 @@ async function logout() {
       <header class="dash-top">
         <v-btn v-if="!mdAndUp" icon="mdi-menu" variant="text" aria-label="Open menu" @click="drawer = true" />
         <span class="dash-top__label">{{ route.meta.title }}</span>
-        <div class="dash-top__actions">
-          <v-btn :to="`${base}/notifications`" icon variant="text" aria-label="Notifications">
-            <v-badge :model-value="notes.unread > 0" :content="notes.unread" color="accent1">
-              <v-icon icon="mdi-bell-outline" />
-            </v-badge>
-          </v-btn>
-        </div>
       </header>
 
       <div class="dash-main">

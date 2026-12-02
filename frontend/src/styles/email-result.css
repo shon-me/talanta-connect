@@ -1,0 +1,117 @@
+.email-result {
+  display: grid;
+  min-height: calc(100svh - var(--app-bar-height) - 5rem);
+  place-items: center;
+  padding: clamp(2rem, 7vw, 5rem) 1rem;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(31, 112, 234, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 90% 86%, rgba(255, 61, 0, 0.08), transparent 30rem),
+    var(--tc-paper);
+}
+
+.email-result__card {
+  width: min(100%, 34rem);
+  padding: clamp(2rem, 6vw, 3.5rem);
+  border: 1px solid rgba(10, 47, 56, 0.07);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--tc-ink);
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(10, 47, 56, 0.04), 0 20px 60px rgba(10, 47, 56, 0.1);
+}
+
+.email-result__icon {
+  display: grid;
+  width: 4.25rem;
+  height: 4.25rem;
+  margin: 0 auto 1.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff0e9;
+  color: #e54913;
+}
+
+.email-result__icon--success {
+  background: #e7f7ee;
+  color: #16834a;
+}
+
+.email-result__eyebrow {
+  margin: 0 0 0.6rem;
+  color: #1f70ea;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.email-result__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 1rem + 1.6vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.email-result__address {
+  width: fit-content;
+  max-width: 100%;
+  margin: 1rem auto 0;
+  padding: 0.55rem 0.9rem;
+  overflow-wrap: anywhere;
+  border-radius: 999px;
+  background: #f1f6fa;
+  color: #34525a;
+  font-size: 0.95rem;
+}
+
+.email-result__message {
+  max-width: 27rem;
+  margin: 1rem auto 1.75rem;
+  color: rgba(10, 47, 56, 0.76);
+  line-height: 1.65;
+}
+
+.email-result__action {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.35rem;
+  border-radius: 0.5rem;
+  background: #1f70ea;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.email-result__action:hover {
+  transform: translateY(-1px);
+  background: #155fcf;
+}
+
+.email-result__action:focus-visible,
+.email-result__secondary:focus-visible {
+  outline: 3px solid #ff3d00;
+  outline-offset: 3px;
+}
+
+.email-result__secondary {
+  display: block;
+  width: fit-content;
+  margin: 1rem auto 0;
+  color: #34525a;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .email-result__action {
+    transition: none;
+  }
+}

@@ -8,8 +8,9 @@ import PageHeader from '@/components/dashboard/PageHeader.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
+import { useStableDashboardPanel } from '@/composables/useStableDashboardPanel'
 import { changeCampaignStatus, deleteCampaign, fetchCampaigns } from '@/services/brandDashboardService' // BACKEND: campaigns (see service)
-import { formatDate, formatMoney } from '@/utils/format'
+import { formatMoney } from '@/utils/format'
 import CampaignEditor from './CampaignEditor.vue'
 
 const { data: campaigns, loading, error, reload } = useAsyncData(fetchCampaigns, [])
@@ -17,6 +18,8 @@ const { busy, run } = useAction()
 
 const filter = ref('all')
 const shown = computed(() => (filter.value === 'all' ? campaigns.value : campaigns.value.filter((c) => c.status === filter.value)))
+const resultsPanel = ref(null)
+const resultsStyle = useStableDashboardPanel(resultsPanel, [filter, shown])
 
 const editing = ref(null)
 const editorOpen = ref(false)
@@ -62,45 +65,39 @@ async function remove() {
   <LoadState :loading="loading" :error="error" @retry="reload">
     <v-btn-toggle v-model="filter" class="dash-filter" mandatory divided variant="outlined" color="primary" density="comfortable" rounded="lg">
       <v-btn value="all">All</v-btn>
-      <v-btn value="open">Open</v-btn>
-      <v-btn value="in_progress">In progress</v-btn>
+      <v-btn value="active">Active</v-btn>
       <v-btn value="draft">Drafts</v-btn>
       <v-btn value="closed">Closed</v-btn>
     </v-btn-toggle>
 
-    <div v-if="shown.length" class="dash-grid dash-grid--cards">
-      <DashCard v-for="c in shown" :key="c.id">
-        <div class="dash-item">
-          <div class="dash-item__head">
-            <h3 class="dash-item__title">{{ c.title }}</h3>
-            <StatusChip :status="c.status" />
-          </div>
-          <p class="dash-item__text">{{ c.description }}</p>
+    <div ref="resultsPanel" :style="resultsStyle">
+      <div v-if="shown.length" class="dash-grid dash-grid--cards">
+        <DashCard v-for="c in shown" :key="c.id">
+          <div class="dash-item">
+            <div class="dash-item__head">
+              <h3 class="dash-item__title">{{ c.title }}</h3>
+              <StatusChip :status="c.status" />
+            </div>
+            <p class="dash-item__text">{{ c.description }}</p>
 
-          <dl class="dash-facts">
-            <div><dt>Pays</dt><dd>{{ formatMoney(c.payAmount) }} per task</dd></div>
-            <div><dt>Deadline</dt><dd>{{ formatDate(c.deadline) }}</dd></div>
-            <div><dt>Creators needed</dt><dd>{{ c.slots }}</dd></div>
-            <div><dt>Applicants</dt><dd>{{ c.applicants }}</dd></div>
-          </dl>
+            <dl class="dash-facts">
+              <div><dt>Budget</dt><dd>{{ c.budget == null ? 'Not set' : formatMoney(c.budget) }}</dd></div>
+            </dl>
 
-          <div v-if="c.skills.length" class="dash-chips">
-            <v-chip v-for="skill in c.skills" :key="skill" size="small" variant="tonal" color="primary">{{ skill }}</v-chip>
+            <div class="dash-item__actions">
+              <v-btn variant="outlined" color="primary" rounded="lg" size="small" prepend-icon="mdi-pencil-outline" @click="openEditor(c)">Edit</v-btn>
+              <v-btn v-if="c.status === 'draft'" color="secondary" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'active', 'Campaign published.')">Publish</v-btn>
+              <v-btn v-else-if="c.status === 'active'" variant="outlined" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'closed', 'Campaign closed.')">Close</v-btn>
+              <v-btn v-else-if="c.status === 'closed'" variant="outlined" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'active', 'Campaign reopened.')">Reopen</v-btn>
+              <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${c.title}`" @click="askDelete(c)" />
+            </div>
           </div>
-
-          <div class="dash-item__actions">
-            <v-btn variant="outlined" color="primary" rounded="lg" size="small" prepend-icon="mdi-pencil-outline" @click="openEditor(c)">Edit</v-btn>
-            <v-btn v-if="c.status === 'draft'" color="secondary" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'open', 'Campaign published.')">Publish</v-btn>
-            <v-btn v-else-if="c.status === 'open'" variant="outlined" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'closed', 'Campaign closed.')">Close</v-btn>
-            <v-btn v-else-if="c.status === 'closed'" variant="outlined" rounded="lg" size="small" :loading="busy" @click="setStatus(c, 'open', 'Campaign reopened.')">Reopen</v-btn>
-            <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${c.title}`" @click="askDelete(c)" />
-          </div>
-        </div>
-      </DashCard>
+        </DashCard>
+      </div>
+      <EmptyState v-else icon="mdi-bullhorn-outline" title="No campaigns here" text="Create a campaign to start receiving applications.">
+        <v-btn color="secondary" rounded="lg" @click="openEditor()">New campaign</v-btn>
+      </EmptyState>
     </div>
-    <EmptyState v-else icon="mdi-bullhorn-outline" title="No campaigns here" text="Create a campaign to start receiving applications.">
-      <v-btn color="secondary" rounded="lg" @click="openEditor()">New campaign</v-btn>
-    </EmptyState>
   </LoadState>
 
   <CampaignEditor v-model="editorOpen" :campaign="editing" @saved="saved" />
@@ -108,7 +105,7 @@ async function remove() {
   <ConfirmDialog
     v-model="confirmOpen"
     title="Delete this campaign?"
-    :text="deleting ? `“${deleting.title}” will be removed. If creators are already working on it, close it instead.` : ''"
+    :text="deleting ? `“${deleting.title}” will be removed if the backend permits deletion.` : ''"
     confirm-label="Delete"
     danger
     :busy="busy"

@@ -1,5 +1,6 @@
 <script setup>
 import GlassPill from '@/components/ui/GlassPill.vue'
+import platformLogo from '@/assets/logo-on-dark.svg'
 
 // Shared shell for brand and creator cards: image, text overlay, and the panel that opens on click.
 defineProps({
@@ -18,7 +19,12 @@ const emit = defineEmits(['toggle'])
     @keydown.esc="expanded && emit('toggle')">
     <div class="feed-card__media">
       <!-- Image is whatever the brand manager / creator set in their dashboard (that upload lives there, not here) -->
-      <v-img :src="item.image" alt="" cover class="feed-card__img" />
+      <v-img v-if="item.image" :src="item.image" alt="" cover class="feed-card__img">
+        <template #error>
+          <img :src="platformLogo" alt="" class="feed-card__fallback" />
+        </template>
+      </v-img>
+      <img v-else :src="platformLogo" alt="" class="feed-card__fallback" />
       <div class="feed-card__scrim" />
 
       <button type="button" class="feed-card__toggle" :aria-expanded="expanded"

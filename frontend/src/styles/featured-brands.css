@@ -161,6 +161,18 @@
   height: 100%;
 }
 
+.featured-brands__fallback {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 72%;
+  max-height: 28%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .featured-brands__scrim {
   position: absolute;
   inset: 0;

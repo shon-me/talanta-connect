@@ -1,62 +1,109 @@
-import { get, post, USE_MOCK } from './api'
+import { get, post, USE_MOCK } from "./api";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Every auth response is turned into the one user shape the app uses
-const toUser = (u) => ({ id: u.id, fullName: u.full_name, email: u.email, role: u.role })
+const toUser = (raw) => {
+  const user = raw?.user ?? raw?.data ?? raw
+  const rawRole = user?.role
+  const role = String(typeof rawRole === 'object' ? rawRole?.name ?? '' : rawRole ?? '').toLowerCase()
+  const fullName = user?.name ?? user?.full_name ?? ''
+  const profileCategories = role === 'brand'
+    ? raw?.profile?.brand_categories ?? raw?.profile?.brandCategories ?? []
+    : role === 'creator'
+      ? raw?.profile?.creator_categories ?? raw?.profile?.creatorCategories ?? []
+      : []
+  return {
+    id: user?.id,
+    name: fullName,
+    fullName,
+    email: user?.email ?? '',
+    role,
+    profileId: raw?.profile?.public_id ?? raw?.profile?.publicId,
+    profileBio: raw?.profile?.bio ?? '',
+    profileComplete: Boolean(
+      user?.name &&
+      user?.email &&
+      user?.phone_number &&
+      user?.address &&
+      raw?.profile?.bio &&
+      profileCategories.length,
+    ),
+  }
+}
 
-export async function registerUser({ fullName, email, password, role }) {
-  // BACKEND: POST /api/auth/register/
-  //   body -> { full_name, email, password, role: 'creator' | 'brand' }
-  //   201  -> { user: { id, full_name, email, role }, access, refresh }   (or set an httpOnly session cookie)
-  //   400  -> field errors, e.g. { email: ['An account with this email already exists.'] }
-  //   Needs: a `role` field on the user model, an email verification step after sign up,
-  //   password rules that match the 8 character minimum used in the form, and rate limiting on this endpoint.
+export async function registerUser({
+  name,
+  email,
+  password,
+  password_confirmation,
+  role_id,
+}) {
+  // BACKEND: POST /api/register-user -> verification link sent to the supplied email.
   if (USE_MOCK) {
-    await wait(800)
-    return { id: 0, fullName, email, role }
+    await wait(800);
+    return { id: 0, name, fullName: name, email, role: role_id === 2 ? 'brand' : 'creator' };
   }
 
-  const data = await post('/auth/register/', { full_name: fullName, email, password, role })
+  const data = await post("/register-user", {
+    name,
+    email,
+    password,
+    password_confirmation,
+    role_id,
+  });
+  if (data?.token) {
+    localStorage.setItem("token", data.token);
+  }
   return toUser(data.user)
+}
+
+export async function resendVerificationEmail(email) {
+  if (USE_MOCK) {
+    await wait(500);
+    return { message: "A new verification email has been sent." };
+  }
+
+  return post("/email/resend", { email });
 }
 
 export async function loginUser({ email, password }) {
-  // BACKEND: POST /api/auth/login/
-  //   body -> { email, password }
-  //   200  -> { user: { id, full_name, email, role }, access, refresh }   (or set an httpOnly session cookie)
-  //   401  -> { detail: 'Incorrect email or password.' }  (same message for an unknown email and a wrong password)
-  //   Needs: rate limiting and a temporary lockout after repeated failures.
+  // BACKEND: POST /api/login-user -> { user, token }.
   if (USE_MOCK) {
-    await wait(700)
+    await wait(700);
     // Mock only: an email containing "brand" logs in as a brand manager, anything else as a creator
-    return { id: 0, fullName: 'Preview user', email, role: /brand/i.test(email) ? 'brand' : 'creator' }
+    return toUser({
+      name: "Preview user",
+      email,
+      role: /brand/i.test(email) ? "BRAND" : "CREATOR",
+    })
   }
 
-  const data = await post('/auth/login/', { email, password })
-  return toUser(data.user)
+  const data = await post("/login-user", { email, password });
+  if (data?.token) localStorage.setItem("token", data.token)
+  return toUser(await get('/me'))
 }
 
-export async function loginAdmin({ email, password, code }) {
-  // BACKEND: POST /api/admin/auth/login/
-  //   body -> { email, password, code }   code = the 6 digit code from the admin's authenticator app
-  //   200  -> { user: { id, full_name, email, role: 'admin' } } and a session
-  //   401  -> { detail: 'Incorrect details.' }   one message for every failure, never say which part was wrong
-  //   Needs: a separate admin account type, required two-step verification, strict rate limiting and
-  //   lockout, an IP allow-list or VPN in front of /api/admin/*, short sessions, and an audit log entry
-  //   for every attempt (the System logs page shows these).
+export async function loginAdmin({ email, password }) {
+  // The backend has no separate admin login or second-factor endpoint.
   if (USE_MOCK) {
-    await wait(700)
-    if (!/admin/i.test(email) || !/^\d{6}$/.test(code)) throw new Error('Incorrect details.')
-    return { id: 0, fullName: 'Preview admin', email, role: 'admin' }
+    await wait(700);
+    if (!/admin|staff/i.test(email))
+      throw new Error("Incorrect details.");
+    return { id: 0, fullName: "Preview admin", email, role: "administrator", profileComplete: true };
   }
 
-  const data = await post('/admin/auth/login/', { email, password, code })
-  return toUser(data.user)
+  const data = await post("/login-user", { email, password })
+  if (data?.token) localStorage.setItem("token", data.token)
+  const user = toUser(await get('/me'))
+  if (!['administrator', 'staff'].includes(user.role)) {
+    localStorage.removeItem('token')
+    throw new Error('This account does not have staff access.')
+  }
+  return user
 }
 
 export async function fetchCurrentUser() {
-  // BACKEND: GET /api/auth/me/ -> { id, full_name, email, role }
-  //   401 when nobody is signed in. Called once on app start so a refresh keeps the user signed in.
-  return toUser(await get('/auth/me/'))
+  // BACKEND: GET /api/me -> { user: { name, email, role } }.
+  return toUser(await get("/me"))
 }

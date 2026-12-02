@@ -1,52 +1,59 @@
-import { get, USE_MOCK } from './api'
-import { mockFeedPage } from '@/mocks/feedData'
+import { assetUrl, getCamel, USE_MOCK } from './api'
+import { FEED_MIX } from '@/constants/feed'
+import { toDirectoryItem } from './directoryService'
+import { brandPool, interleave, mockFeedPage } from '@/mocks/feedData'
 
-export async function fetchFeed({ role, cursor = null }) {
-  // BACKEND: GET /api/feed/?cursor=<opaque string>
-  //   Auth is optional. The request must carry the session (cookie or Authorization header) so the
-  //   server can read the user's role. Anonymous requests get the guest feed.
-  //   -> { results: [ brand | creator ], next_cursor: string | null }
-  //
-  //   Mix (server side):
-  //     brand manager -> mostly creators (about 3 in 4), a few brands
-  //     creator       -> mostly brands (about 3 in 4), a few creators
-  //     anonymous     -> equal number of each, a smaller page than signed-in users, and next_cursor is
-  //                      always null (no endless scrolling for guests)
-  //   Items should be spread evenly (not all creators first). Keep the order stable between pages.
-  //
-  //   brand   -> { type: 'brand', id, slug, name, category, tagline, about, image_url,
-  //                task: { title, description }, pay: { amount, unit, method }, looking_for: [] }
-  //   creator -> { type: 'creator', id, slug, name, craft, location, bio, skills: [],
-  //                starting_rate, availability, image_url }
-  //   image_url comes from what the brand manager / creator uploaded in their dashboard.
-  //   Anonymous responses should leave out anything you only want members to see.
-  if (USE_MOCK) return mockFeedPage({ role, cursor })
+export async function fetchFeed({ role, cursor = null, categoryId = null, mixed = false }) {
+  if (USE_MOCK) return mockFeedPage({ role, cursor, categoryId, mixed })
 
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  const data = await get(`/feed/${query}`)
-  return { items: data.results.map(toFeedItem), nextCursor: data.next_cursor ?? null }
+  const page = Number(cursor) || 1
+  const campaignParams = new URLSearchParams({
+    page: String(page),
+    per_page: String(mixed ? (FEED_MIX[role] ?? FEED_MIX.guest).brands : 15),
+  })
+  if (categoryId) campaignParams.set('brand_category_id', String(categoryId))
+  const campaignPagePromise = getCamel(`/feed?${campaignParams}`)
+  const creatorPagePromise = mixed
+    ? getCamel(`/creators?page=${page}&per_page=${(FEED_MIX[role] ?? FEED_MIX.guest).creators}`)
+    : Promise.resolve(null)
+  const [campaignPage, creatorPage] = await Promise.all([campaignPagePromise, creatorPagePromise])
+  const campaignItems = campaignPage.data.map(toFeedItem)
+  const creatorItems = creatorPage?.data.map((creator) => toDirectoryItem(creator, 'creator')) ?? []
+
+  return {
+    items: mixed ? interleave(creatorItems, campaignItems) : campaignItems,
+    nextCursor: role === 'guest' || !hasMore(campaignPage, creatorPage) ? null : String(page + 1),
+  }
+}
+
+function hasMore(campaignPage, creatorPage) {
+  return campaignPage.currentPage < campaignPage.lastPage ||
+    (creatorPage && creatorPage.currentPage < creatorPage.lastPage)
+}
+
+export async function fetchFeedCategories() {
+  if (USE_MOCK) {
+    return [...new Set(brandPool.map((brand) => brand.category))]
+      .map((name) => ({ id: name, name }))
+  }
+  return getCamel('/brandCategories')
 }
 
 function toFeedItem(raw) {
-  const base = { type: raw.type, id: raw.id, slug: raw.slug, name: raw.name, image: raw.image_url, tone: raw.id % 6 }
-  if (raw.type === 'brand') {
-    return {
-      ...base,
-      category: raw.category,
-      tagline: raw.tagline,
-      about: raw.about,
-      task: raw.task,
-      pay: raw.pay,
-      lookingFor: raw.looking_for ?? [],
-    }
-  }
+  const brand = raw.brand ?? {}
+  const id = raw.publicId ?? raw.id
   return {
-    ...base,
-    craft: raw.craft,
-    location: raw.location,
-    bio: raw.bio,
-    skills: raw.skills ?? [],
-    startingRate: raw.starting_rate,
-    availability: raw.availability,
+    type: 'brand',
+    id,
+    slug: brand.publicId,
+    brandId: brand.publicId,
+    name: brand.user?.name ?? 'Brand',
+    image: assetUrl(brand.user?.userImage),
+    tone: Number(raw.id) % 6,
+    category: brand.brandCategories?.[0]?.name ?? 'Brand',
+    tagline: raw.title,
+    about: brand.bio ?? '',
+    task: { id, title: raw.title, description: raw.description ?? '', budget: raw.budget },
+    lookingFor: [],
   }
 }

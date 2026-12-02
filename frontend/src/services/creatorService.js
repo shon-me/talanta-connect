@@ -1,23 +1,33 @@
-import { get, USE_MOCK } from './api'
+import { assetUrl, getCamel, USE_MOCK } from './api'
 import { creators } from '@/mocks/homeData'
 
-const LIMIT = 4 // the homepage grid is 2 x 2
+const LIMIT = 4
 
 export async function fetchFeaturedCreators() {
-  // BACKEND: GET /api/creators/featured/?limit=4
-  //   -> [{ id, slug, name, craft, bio, skills: string[], image_url }]
-  //   Needs: `is_featured` + `featured_rank` on Creator (admin-controlled), a short `bio` (max ~160 chars),
-  //   and a public endpoint (no auth) for the logged-out homepage.
+  // BACKEND: GET /api/featuredCreators and GET /api/creators/
   if (USE_MOCK) return creators.slice(0, LIMIT)
 
-  const data = await get(`/creators/featured/?limit=${LIMIT}`)
-  return data.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    craft: c.craft,
-    bio: c.bio,
-    skills: c.skills ?? [],
-    image: c.image_url,
-  }))
+  const [featuredResponse, creatorsResponse] = await Promise.all([
+    getCamel('/featuredCreators'),
+    getCamel('/creators?per_page=100'),
+  ])
+  const featured = Array.isArray(featuredResponse) ? featuredResponse : featuredResponse.data
+  const availableCreators = creatorsResponse.data ?? []
+
+  return featured
+    .filter((item) => item.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .flatMap((item) => {
+      const creator = availableCreators.find((candidate) => candidate.id === item.creatorId)
+      return creator ? [{
+        id: item.id,
+        slug: creator.publicId,
+        name: creator.user?.name ?? 'Creator',
+        craft: creator.creatorCategories?.[0]?.name ?? 'Creator',
+        bio: item.description ?? creator.bio ?? '',
+        skills: creator.creatorCategories?.map((category) => category.name) ?? [],
+        image: assetUrl(item.imagePath ?? creator.user?.userImage),
+      }] : []
+    })
+    .slice(0, LIMIT)
 }

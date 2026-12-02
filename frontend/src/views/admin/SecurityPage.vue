@@ -1,102 +1,75 @@
 <script setup>
-import { computed, ref } from 'vue'
-import ConfirmDialog from '@/components/dashboard/ConfirmDialog.vue'
+import { reactive, ref } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
-import EmptyState from '@/components/dashboard/EmptyState.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
-import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
-import { decideSecurityRequest, fetchSecurityRequests } from '@/services/adminService' // BACKEND: security reviews (see service)
-import { formatRelative } from '@/utils/format'
+import { createRole, fetchRoles, updateRole } from '@/services/adminService'
+import { useAuthStore } from '@/stores/auth'
+import { rules } from '@/utils/validators'
 
-// Password changes and profile updates (email, phone, payout details) that are held for a person to check.
-const { data: requests, loading, error, reload } = useAsyncData(fetchSecurityRequests, [])
+const auth = useAuthStore()
+const { data: roles, loading, error, reload } = useAsyncData(fetchRoles, [])
 const { busy, run } = useAction()
+const formRef = ref(null)
+const form = reactive({ name: '', description: '', permision: '' })
+const editing = ref(null)
 
-const status = ref('pending')
-const shown = computed(() => requests.value.filter((r) => status.value === 'all' || r.status === status.value))
-const waiting = computed(() => requests.value.filter((r) => r.status === 'pending').length)
-
-const TYPES = { password_change: 'Password change', email_change: 'Email change', phone_change: 'Phone change', payout_change: 'Payout method change' }
-
-const target = ref(null)
-const decision = ref('approve')
-const confirmOpen = ref(false)
-
-function ask(request, value) {
-  target.value = request
-  decision.value = value
-  confirmOpen.value = true
+function edit(role) {
+  editing.value = role.id
+  Object.assign(form, { name: role.name, description: role.description ?? '', permision: role.permision })
 }
 
-async function confirm() {
-  const request = target.value
-  const { ok } = await run(
-    () => decideSecurityRequest(request.id, decision.value),
-    decision.value === 'approve' ? 'Change approved.' : 'Change denied.',
-  )
+function reset() {
+  editing.value = null
+  Object.assign(form, { name: '', description: '', permision: '' })
+}
+
+async function save() {
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+  const task = editing.value
+    ? updateRole(editing.value, { ...form })
+    : createRole({ ...form })
+  const { ok } = await run(task, editing.value ? 'Role updated.' : 'Role created.')
   if (ok) {
-    request.status = decision.value === 'approve' ? 'approved' : 'denied'
-    confirmOpen.value = false
+    reset()
+    await reload()
   }
 }
 </script>
 
 <template>
-  <PageHeader title="Security reviews" :lead="`${waiting} high risk changes waiting. Check the details before you approve.`" />
-
+  <PageHeader title="Roles and permissions" lead="Review the roles currently recognized by the backend." />
   <LoadState :loading="loading" :error="error" @retry="reload">
-    <v-btn-toggle v-model="status" class="dash-filter" mandatory divided variant="outlined" color="primary" density="comfortable" rounded="lg">
-      <v-btn value="pending">Pending</v-btn>
-      <v-btn value="approved">Approved</v-btn>
-      <v-btn value="denied">Denied</v-btn>
-      <v-btn value="all">All</v-btn>
-    </v-btn-toggle>
-
-    <div v-if="shown.length" class="dash-stack">
-      <DashCard v-for="r in shown" :key="r.id">
+    <div class="dash-stack">
+      <DashCard v-for="role in roles" :key="role.id">
         <div class="dash-item">
           <div class="dash-item__head">
             <div>
-              <h3 class="dash-item__title">{{ TYPES[r.type] }}</h3>
-              <p class="dash-item__sub">{{ r.user }} ({{ r.role }}) · {{ formatRelative(r.requestedAt) }}</p>
+              <h2 class="dash-item__title">{{ role.name }}</h2>
+              <p class="dash-item__sub">{{ role.description || 'No description' }}</p>
             </div>
-            <div class="dash-chips">
-              <StatusChip :status="r.risk" />
-              <StatusChip :status="r.status" />
-            </div>
+            <v-btn v-if="auth.role === 'administrator'" variant="outlined" color="primary" rounded="lg" @click="edit(role)">Edit</v-btn>
           </div>
-
-          <div class="dash-table-wrap">
-            <table class="dash-table">
-              <thead><tr><th>What</th><th>Now</th><th>Asked for</th></tr></thead>
-              <tbody>
-                <tr v-for="c in r.changes" :key="c.field"><td>{{ c.field }}</td><td>{{ c.from }}</td><td>{{ c.to }}</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <p class="dash-note">From {{ r.ip }} · {{ r.device }}</p>
-
-          <div v-if="r.status === 'pending'" class="dash-item__actions">
-            <v-btn color="secondary" rounded="lg" size="small" prepend-icon="mdi-check" @click="ask(r, 'approve')">Approve</v-btn>
-            <v-btn variant="outlined" color="error" rounded="lg" size="small" prepend-icon="mdi-close" @click="ask(r, 'deny')">Deny</v-btn>
-          </div>
+          <p class="dash-item__text">Permission: {{ role.permision }}</p>
         </div>
       </DashCard>
-    </div>
-    <EmptyState v-else icon="mdi-shield-check-outline" title="Nothing waiting" text="Risky changes appear here for a person to check." />
-  </LoadState>
 
-  <ConfirmDialog
-    v-model="confirmOpen"
-    :title="decision === 'approve' ? 'Approve this change?' : 'Deny this change?'"
-    :text="decision === 'approve' ? 'It takes effect now, and the account owner is told at their old email.' : 'Nothing changes on the account, and the owner is told.'"
-    :confirm-label="decision === 'approve' ? 'Approve' : 'Deny'"
-    :danger="decision !== 'approve'"
-    :busy="busy"
-    @confirm="confirm"
-  />
+      <DashCard v-if="auth.role === 'administrator'" :title="editing ? 'Edit role' : 'Create role'">
+        <v-form ref="formRef" class="dash-form" validate-on="blur" @submit.prevent="save">
+          <div class="dash-form__grid">
+            <v-text-field v-model="form.name" label="Role name" :rules="[rules.required('Role name')]" variant="outlined" density="comfortable" rounded="lg" />
+            <v-text-field v-model="form.permision" label="Permission key" :rules="[rules.required('Permission key')]" variant="outlined" density="comfortable" rounded="lg" />
+            <v-textarea v-model="form.description" label="Description" rows="2" auto-grow class="dash-form__full" variant="outlined" density="comfortable" rounded="lg" />
+          </div>
+          <div class="dash-form__actions">
+            <v-btn v-if="editing" variant="text" @click="reset">Cancel</v-btn>
+            <v-btn type="submit" color="secondary" :loading="busy">{{ editing ? 'Save role' : 'Create role' }}</v-btn>
+          </div>
+        </v-form>
+      </DashCard>
+    </div>
+  </LoadState>
 </template>

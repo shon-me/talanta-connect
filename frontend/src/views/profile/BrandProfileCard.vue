@@ -1,6 +1,5 @@
 <script setup>
 import FeedCard from '@/components/feed/FeedCard.vue'
-import ProfileActions from '@/components/profile/ProfileActions.vue'
 
 // The brand's header: the same card as in the feed, always open.
 defineProps({
@@ -26,24 +25,7 @@ defineProps({
           <p class="feed-detail__text">{{ brand.about }}</p>
         </div>
 
-        <dl class="feed-detail__facts">
-          <div>
-            <dt>Based in</dt>
-            <dd>{{ brand.location }}</dd>
-          </div>
-          <div>
-            <dt>Open tasks</dt>
-            <dd>{{ brand.tasks.length }}</dd>
-          </div>
-          <div>
-            <dt>Typical pay</dt>
-            <dd>{{ brand.pay.amount }} per {{ brand.pay.unit }}</dd>
-          </div>
-          <div>
-            <dt>How they pay</dt>
-            <dd>{{ brand.pay.method }}</dd>
-          </div>
-        </dl>
+        <p class="feed-detail__text">{{ brand.tasks.length }} active campaigns</p>
 
         <div v-if="brand.lookingFor?.length">
           <h2 class="feed-detail__label">Looking for</h2>
@@ -52,9 +34,6 @@ defineProps({
           </div>
         </div>
 
-        <div class="feed-detail__actions">
-          <ProfileActions kind="brand" :slug="brand.slug" :following="brand.following" />
-        </div>
       </div>
     </template>
   </FeedCard>

@@ -1,7 +1,7 @@
 const FIELDS = ['name', 'category', 'tagline', 'about', 'craft', 'location', 'bio']
 
 // True when every word typed appears somewhere in the brand or creator.
-// BACKEND: with a large number of brands or creators, search on the server (GET /api/brands/?q=...)
+// BACKEND: the directories accept `search` as a query parameter for server-side search.
 // instead, because this only searches what has been loaded so far.
 export function matchesQuery(item, query) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)

@@ -9,7 +9,8 @@ const props = defineProps({
 const STATUS = {
   verified: ['success', 'Verified'], pending: ['warning', 'Pending'], unverified: ['grey', 'Not verified'],
   paid: ['success', 'Paid'], refunded: ['info', 'Refunded'], failed: ['error', 'Failed'],
-  awaiting_approval: ['warning', 'Awaiting approval'], in_escrow: ['info', 'In escrow'], processing: ['info', 'Processing'],
+  awaiting_approval: ['warning', 'Awaiting approval'], submitted: ['warning', 'Awaiting brand approval'],
+  staged: ['grey', 'Staged'], in_escrow: ['info', 'In escrow'], processing: ['info', 'Processing'],
   draft: ['grey', 'Draft'], open: ['success', 'Open'], in_progress: ['info', 'In progress'], closed: ['grey', 'Closed'],
   active: ['success', 'Active'], completed: ['primary', 'Completed'], sent: ['info', 'Sent to brand'],
   approved: ['success', 'Approved'], rejected: ['error', 'Rejected'], denied: ['error', 'Denied'],

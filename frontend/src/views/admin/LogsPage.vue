@@ -1,88 +1,57 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ref } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
+import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
-import { fetchLogs } from '@/services/adminService' // BACKEND: logs (see service)
+import { useAction } from '@/composables/useAction'
+import { useAsyncData } from '@/composables/useAsyncData'
+import { fetchTransactions, updateTransactionStatus } from '@/services/adminService'
 
-const items = ref([])
-const loading = ref(false)
-const error = ref(null)
-const cursor = ref(null)
-const level = ref('')
-const query = ref('')
-let run = 0
-let timer = null
+const page = ref(1)
+const { data, loading, error, reload } = useAsyncData(() => fetchTransactions({ page: page.value }), { items: [], total: 0 })
+const { busy, run } = useAction()
 
-async function load(reset) {
-  const id = ++run
-  if (reset) {
-    items.value = []
-    cursor.value = null
-  }
-  loading.value = true
-  error.value = null
-  try {
-    const page = await fetchLogs({ level: level.value, q: query.value, cursor: cursor.value })
-    if (id !== run) return
-    items.value.push(...page.items)
-    cursor.value = page.nextCursor
-  } catch (err) {
-    if (id === run) error.value = err
-  } finally {
-    if (id === run) loading.value = false
-  }
+async function setStatus(transaction, status) {
+  const { ok, value } = await run(() => updateTransactionStatus(transaction.routeId, status), `Transaction marked ${status}.`)
+  if (ok) transaction.status = value.status
 }
 
-// Search a moment after the last key press
-watch([level, query], () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => load(true), 300)
-})
-
-onMounted(() => load(true))
-onBeforeUnmount(() => clearTimeout(timer))
-
-const time = (value) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+async function nextPage(direction) {
+  page.value += direction
+  await reload()
+}
 </script>
 
 <template>
-  <PageHeader title="System logs" lead="What happened on the platform, newest first." />
-
-  <DashCard>
-    <div class="dash-toolbar">
-      <v-text-field v-model="query" class="dash-toolbar__search" placeholder="Search logs" aria-label="Search logs" prepend-inner-icon="mdi-magnify" variant="outlined" density="comfortable" rounded="lg" hide-details clearable />
-      <v-btn-toggle v-model="level" mandatory divided variant="outlined" color="primary" density="comfortable" rounded="lg">
-        <v-btn value="">All</v-btn>
-        <v-btn value="info">Info</v-btn>
-        <v-btn value="warning">Warnings</v-btn>
-        <v-btn value="error">Errors</v-btn>
-      </v-btn-toggle>
-    </div>
-
-    <p v-if="error" class="dash-note" role="alert">
-      {{ error.message }} <v-btn variant="text" size="small" color="primary" @click="load(true)">Try again</v-btn>
-    </p>
-
-    <div v-if="items.length" class="dash-table-wrap">
-      <table class="dash-table dash-table--logs">
-        <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
-        <tbody>
-          <tr v-for="l in items" :key="l.id">
-            <td class="dash-table__nowrap">{{ time(l.time) }}</td>
-            <td><StatusChip :status="l.level" :label="l.level" /></td>
-            <td>{{ l.source }}</td>
-            <td>{{ l.message }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <EmptyState v-else-if="!loading && !error" icon="mdi-text-box-search-outline" title="No log entries match" />
-
-    <div class="dash-more">
-      <v-progress-circular v-if="loading" indeterminate color="primary" size="28" />
-      <v-btn v-else-if="cursor" variant="outlined" color="primary" rounded="lg" @click="load(false)">Load more</v-btn>
-    </div>
-  </DashCard>
+  <PageHeader title="Transactions" :lead="`${data.total} platform transactions. Update pending records to completed or failed after review.`" />
+  <LoadState :loading="loading" :error="error" @retry="reload">
+    <DashCard>
+      <div v-if="data.items.length" class="dash-table-wrap">
+        <table class="dash-table">
+          <thead><tr><th>Transaction</th><th>Type</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr v-for="transaction in data.items" :key="transaction.routeId">
+              <td>{{ transaction.publicId ?? transaction.id }}</td>
+              <td>{{ transaction.type }}</td>
+              <td>{{ transaction.currency }} {{ Number(transaction.amount).toLocaleString() }}</td>
+              <td><StatusChip :status="transaction.status" /></td>
+              <td>
+                <div v-if="transaction.status === 'pending'" class="d-flex ga-2">
+                  <v-btn size="small" color="secondary" :loading="busy" @click="setStatus(transaction, 'completed')">Complete</v-btn>
+                  <v-btn size="small" variant="outlined" color="error" :loading="busy" @click="setStatus(transaction, 'failed')">Fail</v-btn>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <EmptyState v-else icon="mdi-cash-remove" title="No transactions found" />
+      <div class="dash-more">
+        <v-btn v-if="page > 1" variant="outlined" rounded="lg" :disabled="loading" @click="nextPage(-1)">Previous</v-btn>
+        <v-btn v-if="page < data.lastPage" variant="outlined" rounded="lg" :disabled="loading" @click="nextPage(1)">Next</v-btn>
+      </div>
+    </DashCard>
+  </LoadState>
 </template>

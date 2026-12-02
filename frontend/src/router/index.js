@@ -6,28 +6,16 @@ import { resolveAccess } from "./access";
 
 const sharedPages = (kind) => [
   {
-    path: "analytics",
-    name: `${kind}-analytics`,
-    component: () => import("@/views/dashboard/AnalyticsPage.vue"),
-    meta: { title: "Analytics" },
+    path: "profile",
+    name: `${kind}-profile`,
+    component: () => import("@/views/dashboard/SettingsPage.vue"),
+    meta: { title: "Profile", allowIncompleteProfile: true },
   },
   {
     path: "payments",
     name: `${kind}-payments`,
     component: () => import("@/views/dashboard/PaymentsPage.vue"),
     meta: { title: "Payments" },
-  },
-  {
-    path: "notifications",
-    name: `${kind}-notifications`,
-    component: () => import("@/views/dashboard/NotificationsPage.vue"),
-    meta: { title: "Notifications" },
-  },
-  {
-    path: "settings",
-    name: `${kind}-settings`,
-    component: () => import("@/views/dashboard/SettingsPage.vue"),
-    meta: { title: "Settings" },
   },
 ];
 
@@ -54,12 +42,24 @@ const router = createRouter({
       component: () => import("@/views/HomeView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/campaigns",
+      name: "campaigns",
+      component: () => import("@/views/HomeView.vue"),
+      meta: { completeProfile: true },
+    },
 
     {
       path: "/signup",
       name: "signup",
       component: () => import("@/views/SignupView.vue"),
       meta: { guestOnly: true },
+    },
+
+    {
+      path: "/email-verified",
+      name: "email-verified",
+      component: () => import("@/views/EmailVerifiedView.vue"),
     },
 
     {
@@ -80,7 +80,6 @@ const router = createRouter({
       path: "/brands",
       name: "brands",
       component: () => import("@/views/BrandsView.vue"),
-      meta: { requiresAuth: true },
     },
 
     {
@@ -94,7 +93,6 @@ const router = createRouter({
       path: "/creators",
       name: "creators",
       component: () => import("@/views/CreatorsView.vue"),
-      meta: { requiresAuth: true },
     },
 
     // ---------- creator dashboard ----------
@@ -106,21 +104,25 @@ const router = createRouter({
       children: [
         {
           path: "",
-          name: "creator-overview",
-          component: () => import("@/views/dashboard/OverviewPage.vue"),
-          meta: { title: "Overview" },
+          redirect: { name: "creator-campaigns" },
+        },
+        {
+          path: "campaigns",
+          name: "creator-campaigns",
+          component: () => import("@/views/HomeView.vue"),
+          meta: { title: "Campaigns" },
+        },
+        {
+          path: "brands",
+          name: "creator-brands",
+          component: () => import("@/views/BrandsView.vue"),
+          meta: { title: "Brands" },
         },
         {
           path: "collaborations",
           name: "creator-collaborations",
           component: () => import("@/views/dashboard/creator/BrandsPage.vue"),
           meta: { title: "Brand collaborations" },
-        },
-        {
-          path: "scopes",
-          name: "creator-scopes",
-          component: () => import("@/views/dashboard/creator/ScopesPage.vue"),
-          meta: { title: "Scope of work" },
         },
         ...sharedPages("creator"),
       ],
@@ -135,9 +137,7 @@ const router = createRouter({
       children: [
         {
           path: "",
-          name: "brand-overview",
-          component: () => import("@/views/dashboard/OverviewPage.vue"),
-          meta: { title: "Overview" },
+          redirect: { name: "brand-campaigns" },
         },
         {
           path: "campaigns",
@@ -151,16 +151,21 @@ const router = createRouter({
           component: () => import("@/views/dashboard/brand/CreatorsPage.vue"),
           meta: { title: "Creator collaborations" },
         },
+        {
+          path: "creators",
+          name: "brand-creators",
+          component: () => import("@/views/CreatorsView.vue"),
+          meta: { title: "Creators" },
+        },
         ...sharedPages("brand"),
       ],
     },
 
-    // ---------- admin: not linked from anywhere, see ADMIN_BASE in constants/dashboardNav.js ----------
     {
       path: `${ADMIN_BASE}/login`,
       name: "admin-login",
       component: () => import("@/views/admin/AdminLoginView.vue"),
-      meta: { admin: true, adminLogin: true, dashboard: true },
+      meta: { admin: true, adminLogin: true },
     },
     {
       path: ADMIN_BASE,
@@ -172,37 +177,37 @@ const router = createRouter({
           path: "",
           name: "admin-analysis",
           component: () => import("@/views/admin/AnalysisPage.vue"),
-          meta: { title: "System analysis" },
+          meta: { title: "Analysis", roles: ["staff", "administrator"] },
         },
         {
-          path: "verification",
-          name: "admin-verification",
+          path: "users",
+          name: "admin-users",
           component: () => import("@/views/admin/VerificationPage.vue"),
-          meta: { title: "Verification" },
+          meta: { title: "User accounts", roles: ["staff", "administrator"] },
         },
         {
-          path: "landing",
-          name: "admin-landing",
-          component: () => import("@/views/admin/LandingEditorPage.vue"),
-          meta: { title: "Landing page editor" },
-        },
-        {
-          path: "logs",
-          name: "admin-logs",
+          path: "transactions",
+          name: "admin-transactions",
           component: () => import("@/views/admin/LogsPage.vue"),
-          meta: { title: "System logs" },
+          meta: { title: "Transactions", roles: ["staff", "administrator"] },
         },
         {
-          path: "security",
-          name: "admin-security",
+          path: "roles",
+          name: "admin-roles",
           component: () => import("@/views/admin/SecurityPage.vue"),
-          meta: { title: "Security reviews" },
+          meta: { title: "Roles", roles: ["staff", "administrator"] },
         },
         {
-          path: "notifications",
-          name: "admin-notifications",
-          component: () => import("@/views/dashboard/NotificationsPage.vue"),
-          meta: { title: "Notifications" },
+          path: "categories",
+          name: "admin-categories",
+          component: () => import("@/views/admin/CategoriesPage.vue"),
+          meta: { title: "Categories", roles: ["administrator"] },
+        },
+        {
+          path: "content",
+          name: "admin-content",
+          component: () => import("@/views/admin/LandingEditorPage.vue"),
+          meta: { title: "Landing content", roles: ["administrator"] },
         },
       ],
     },

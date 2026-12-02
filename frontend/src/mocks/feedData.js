@@ -86,13 +86,21 @@ export function interleave(a, b) {
 
 const MAX_PAGES = 4
 
-export function mockFeedPage({ role, cursor }) {
+export function mockFeedPage({ role, cursor, categoryId = null, mixed = false }) {
   const mix = FEED_MIX[role] ?? FEED_MIX.guest
   const page = cursor ? Number(cursor) : 0
-  const creators = creatorPool.slice(page * mix.creators, (page + 1) * mix.creators)
-  const brands = brandPool.slice(page * mix.brands, (page + 1) * mix.brands)
-  const hasMore = role !== 'guest' && page + 1 < MAX_PAGES // guests only ever get the first, smaller page
+  const matchingBrands = categoryId
+    ? brandPool.filter((brand) => brand.category === categoryId)
+    : brandPool
+  const creators = mixed ? creatorPool.slice(page * mix.creators, (page + 1) * mix.creators) : []
+  const brands = matchingBrands.slice(page * mix.brands, (page + 1) * mix.brands)
+  const hasMore = role !== 'guest' && (mixed
+    ? page + 1 < MAX_PAGES
+    : (page + 1) * mix.brands < matchingBrands.length)
   return new Promise((resolve) =>
-    setTimeout(() => resolve({ items: interleave(creators, brands), nextCursor: hasMore ? String(page + 1) : null }), 450),
+    setTimeout(() => resolve({
+      items: mixed ? interleave(creators, brands) : brands,
+      nextCursor: hasMore ? String(page + 1) : null,
+    }), 450),
   )
 }

@@ -1,45 +1,84 @@
-// Thin fetch wrapper. Set VITE_API_URL (e.g. http://localhost:8000/api) in .env to use the real backend.
-// Without it, every service falls back to the mock data in src/mocks.
-const BASE_URL = import.meta.env.VITE_API_URL || ''
+import axios from "axios";
+import { camelizeKeys, snakeKeys } from "@/utils/case";
 
-export const USE_MOCK = !BASE_URL
+const BASE_URL = import.meta.env.VITE_API_URL || "";
+const API_ORIGIN = new URL(BASE_URL || window.location.origin, window.location.origin).origin;
+export const USE_MOCK = !BASE_URL;
 
-function messageFrom(data) {
-  if (!data) return 'Something went wrong. Try again.'
-  if (typeof data.detail === 'string') return data.detail
-  const first = Object.values(data).flat()[0]
-  return typeof first === 'string' ? first : 'Something went wrong. Try again.'
+export const assetUrl = (path) => {
+  if (!path) return ''
+  if (/^(https?:)?\/\//.test(path)) return path
+  const assetPath = path.replace(/^\/+/, '').replace(/^storage\//, '')
+  return new URL(`/storage/${assetPath}`, API_ORIGIN).toString()
 }
 
-export async function request(path, { method = 'GET', body, signal } = {}) {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    signal,
-    headers: {
-      'Content-Type': 'application/json',
-      // BACKEND: add the auth header (Authorization: Bearer <token>) or CSRF header here once login exists
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+const headers = {
+  Accept: "application/json",
+  "Content-Type": "application/json",
+};
 
-  const data = await response.json().catch(() => null)
+const http = axios.create({
+  baseURL: BASE_URL,
+  timeout: 15000,
+  withCredentials: false, // send the session cookie
+  withXSRFToken: false, // send the XSRF-TOKEN cookie as a header
+  headers,
+});
 
-  if (!response.ok) {
-    const error = new Error(messageFrom(data))
-    error.status = response.status
-    error.fields = data
-    throw error
-  }
-  return data
-}
+http.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  else delete config.headers.Authorization;
+  return config;
+});
 
-export const get = (path, options) => request(path, options)
-export const post = (path, body, options) => request(path, { ...options, method: 'POST', body })
-export const put = (path, body, options) => request(path, { ...options, method: 'PUT', body })
-export const patch = (path, body, options) => request(path, { ...options, method: 'PATCH', body })
-export const del = (path, options) => request(path, { ...options, method: 'DELETE' })
+// One place that turns every failure into a plain Error with .status and .fields
+http.interceptors.response.use(
+  (res) => res.data,
+  async (err) => {
+    const data = err.response?.data;
+    const error = new Error(
+      err.code === "ECONNABORTED"
+        ? "The server took too long to answer. Try again."
+        : !err.response
+          ? "Could not reach the server. Check your connection."
+          : (data?.detail ??
+            data?.message ??
+            Object.values(data ?? {}).flat()[0] ??
+            "Something went wrong. Try again."),
+    );
+    error.status = err.response?.status;
+    error.fields = data;
 
-// For endpoints that speak snake_case: answers come back camelCase, bodies go out snake_case
-export const getCamel = async (path, options) => camelizeKeys(await get(path, options))
+    if (error.status === 401) {
+      // session ended: sign out locally
+      localStorage.removeItem("token");
+      const { useAuthStore } = await import("@/stores/auth");
+      useAuthStore().setUser(null);
+    }
+    return Promise.reject(error);
+  },
+);
+
+export const request = (path, { method = "GET", body, signal, headers: requestHeaders } = {}) =>
+  http.request({ url: path, method, data: body, signal, headers: requestHeaders });
+export const get = (path, o) => request(path, o);
+export const post = (path, body, o) =>
+  request(path, { ...o, method: "POST", body });
+export const put = (path, body, o) =>
+  request(path, { ...o, method: "PUT", body });
+export const patch = (path, body, o) =>
+  request(path, { ...o, method: "PATCH", body });
+export const del = (path, o) => request(path, { ...o, method: "DELETE" });
+
+export const getCamel = async (path, o) => camelizeKeys(await get(path, o));
 export const sendCamel = async (method, path, body) =>
-  camelizeKeys(await request(path, { method, body: body ? snakeKeys(body) : undefined }))
+  camelizeKeys(
+    await request(path, { method, body: body ? snakeKeys(body) : undefined }),
+  );
+export const upload = async (method, path, body) =>
+  camelizeKeys(await request(path, {
+    method,
+    body,
+    headers: { "Content-Type": "multipart/form-data" },
+  }));

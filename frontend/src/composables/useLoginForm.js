@@ -1,10 +1,10 @@
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { loginUser } from '@/services/authService'
 import { rules } from '@/utils/validators'
+import { useAfterAuth } from '@/composables/useAfterAuth';
 
 export function useLoginForm({ onSuccess } = {}) {
-  const router = useRouter()
+  const { finish } = useAfterAuth()
 
   const form = reactive({ email: '', password: '' })
   const formRef = ref(null)
@@ -25,8 +25,7 @@ export function useLoginForm({ onSuccess } = {}) {
     loading.value = true
     try {
       const user = await loginUser({ ...form })
-      onSuccess?.(user)
-      router.replace('/home');
+      onSuccess?.(user, finish(user))
     } catch (err) {
       // BACKEND: err.fields holds per-field errors from a 400 response (e.g. duplicate email).
       // Map them onto the inputs here if you want field-level messages instead of one banner.

@@ -15,9 +15,12 @@ export function useAfterAuth() {
     return inApp ? wanted : '/home'
   }
 
-  function finish(user) {
-    auth.setUser(user)
-    router.push(target())
+  async function finish(user) {
+    auth.setUser( user )
+    const destination = user.profileComplete
+      ? target()
+      : { path: `/dashboard/${user.role}/profile`, query: { redirect: target() } }
+    await router.replace(destination)
   }
 
   return { finish }
