@@ -71,7 +71,7 @@ class BrandSeeder extends Seeder
                 ['email' => $brandData['email']],
                 [
                     'name' => $brandData['name'],
-                    'password' => 'password',
+                    'password' => 'testUsers@2026',
                     'role_id' => $roleId,
                     'is_active' => true,
                     'email_verified_at' => now(),

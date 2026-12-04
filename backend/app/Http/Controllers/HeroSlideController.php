@@ -20,6 +20,7 @@ class HeroSlideController extends Controller
     public function store(Request $request)
     {
         Gate::authorize('create', HeroSlide::class);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'video_path' => [
@@ -36,11 +37,11 @@ class HeroSlideController extends Controller
         ]);
 
         if ($request->hasFile('video_path')) {
-            $data['video_path'] = $request->file('video_path')->store('carousel-videos', 'public');
+            $data['video_path'] = $request->file('video_path')->store('carousel-videos', $mediaDisk);
         }
 
         if ($request->hasFile('poster_path')) {
-            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', 'public');
+            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', $mediaDisk);
         }
 
         $heroSlide = HeroSlide::create($data);
@@ -62,6 +63,7 @@ class HeroSlideController extends Controller
     public function update(Request $request, HeroSlide $heroSlide)
     {
         Gate::authorize('update', $heroSlide);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'video_path' => [
@@ -81,21 +83,21 @@ class HeroSlideController extends Controller
         $oldPosterPath = $heroSlide->poster_path;
 
         if ($request->hasFile('video_path')) {
-            $data['video_path'] = $request->file('video_path')->store('carousel-videos', 'public');
+            $data['video_path'] = $request->file('video_path')->store('carousel-videos', $mediaDisk);
         }
 
         if ($request->hasFile('poster_path')) {
-            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', 'public');
+            $data['poster_path'] = $request->file('poster_path')->store('carousel-posters', $mediaDisk);
         }
 
         $heroSlide->update($data);
 
-        if (isset($data['video_path']) && $oldVideoPath !== $data['video_path']) {
-            Storage::disk('public')->delete($oldVideoPath);
+        if (isset($data['video_path']) && $oldVideoPath && $oldVideoPath !== $data['video_path']) {
+            Storage::disk($mediaDisk)->delete($oldVideoPath);
         }
 
-        if (isset($data['poster_path']) && $oldPosterPath !== $data['poster_path']) {
-            Storage::disk('public')->delete($oldPosterPath);
+        if (isset($data['poster_path']) && $oldPosterPath && $oldPosterPath !== $data['poster_path']) {
+            Storage::disk($mediaDisk)->delete($oldPosterPath);
         }
 
         return response()->json($heroSlide->refresh(), 200);
@@ -107,20 +109,17 @@ class HeroSlideController extends Controller
     public function destroy(Request $request, HeroSlide $heroSlide)
     {
         Gate::authorize('delete', $heroSlide);
+        $mediaDisk = config('filesystems.media_disk');
 
-        try {
-            if ($heroSlide->video_path && Storage::disk('public')->exists($heroSlide->video_path)) {
-                Storage::disk('public')->delete($heroSlide->video_path);
-            }
-
-            if ($heroSlide->poster_path && Storage::disk('public')->exists($heroSlide->poster_path)) {
-                Storage::disk('public')->delete($heroSlide->poster_path);
-            }
-
-            $heroSlide->delete();
-        } catch (\Exception $e) {
-            return response()->json($e->getMessage(), 500);
+        if ($heroSlide->video_path) {
+            Storage::disk($mediaDisk)->delete($heroSlide->video_path);
         }
+
+        if ($heroSlide->poster_path) {
+            Storage::disk($mediaDisk)->delete($heroSlide->poster_path);
+        }
+
+        $heroSlide->delete();
 
         return response()->noContent();
     }

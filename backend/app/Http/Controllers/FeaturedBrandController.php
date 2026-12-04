@@ -26,6 +26,7 @@ class FeaturedBrandController extends Controller
     public function store(Request $request)
     {
         Gate::Authorize('create', FeaturedBrand::class);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'brand_id' => ['required', 'integer', 'exists:brands,id'],
@@ -36,7 +37,7 @@ class FeaturedBrandController extends Controller
         ]);
 
         if ($request->hasFile('image_path')) {
-            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', 'public');
+            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', $mediaDisk);
         }
 
         $featuredBrand = FeaturedBrand::create($data);
@@ -58,6 +59,7 @@ class FeaturedBrandController extends Controller
     public function update(Request $request, FeaturedBrand $featuredBrand)
     {
         Gate::Authorize('update', $featuredBrand);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'brand_id' => ['sometimes', 'integer', 'exists:brands,id'],
@@ -67,11 +69,17 @@ class FeaturedBrandController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        $oldImagePath = $featuredBrand->image_path;
+
         if ($request->hasFile('image_path')) {
-            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', 'public');
+            $data['image_path'] = $request->file('image_path')->store('featured-brands-posters', $mediaDisk);
         }
 
         $featuredBrand->update($data);
+
+        if (isset($data['image_path']) && $oldImagePath && $oldImagePath !== $data['image_path']) {
+            Storage::disk($mediaDisk)->delete($oldImagePath);
+        }
 
         return response()->json($featuredBrand->refresh(), 200);
     }
@@ -82,16 +90,13 @@ class FeaturedBrandController extends Controller
     public function destroy(Request $request, FeaturedBrand $featuredBrand)
     {
         Gate::Authorize('delete', $featuredBrand);
+        $mediaDisk = config('filesystems.media_disk');
 
-        try {
-            if ($featuredBrand->poster_path && Storage::disk('public')->exists($featuredBrand->image_path)) {
-                Storage::disk('public')->delete($featuredBrand->image_path);
-            }
-
-            $featuredBrand->delete();
-        } catch (\Exception $e) {
-            return response()->json($e->getMessage(), 500);
+        if ($featuredBrand->image_path) {
+            Storage::disk($mediaDisk)->delete($featuredBrand->image_path);
         }
+
+        $featuredBrand->delete();
 
         return response()->noContent();
     }

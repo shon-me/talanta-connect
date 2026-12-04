@@ -25,7 +25,13 @@ use App\Policies\ProposalPolicy;
 use App\Policies\TransactionPolicy;
 use App\Policies\WalletPolicy;
 use App\Policies\WithdrawMethodPolicy;
+use Aws\CommandInterface;
+use Aws\Middleware;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -43,6 +49,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Storage::extend('r2', static function (Application $app, array $config) {
+            $filesystem = (new FilesystemManager($app))->createS3Driver($config);
+
+            if (! $filesystem instanceof AwsS3V3Adapter) {
+                throw new \RuntimeException('The R2 disk must use the S3 filesystem adapter.');
+            }
+
+            $filesystem->getClient()->getHandlerList()->appendInit(
+                Middleware::mapCommand(static function (CommandInterface $command): CommandInterface {
+                    unset($command['ACL']);
+
+                    return $command;
+                }),
+                'r2.remove_acl',
+            );
+
+            return $filesystem;
+        });
+
         Gate::policy(CreatorCategory::class, AdminStaffPolicy::class);
         Gate::policy(BrandCategory::class, AdminStaffPolicy::class);
         Gate::policy(Campaing::class, CampaingPolicy::class);

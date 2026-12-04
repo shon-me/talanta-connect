@@ -15,20 +15,21 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        Storage::disk('public')->makeDirectory('user-images');
+        $mediaDisk = config('filesystems.media_disk');
+        Storage::disk($mediaDisk)->makeDirectory('user-images');
         $imageSource = database_path('seeders/img/apple-touch-icon.png');
         $userImage = null;
 
         if (File::exists($imageSource)) {
             $userImage = 'user-images/seeded-user.png';
-            Storage::disk('public')->put($userImage, File::get($imageSource));
+            Storage::disk($mediaDisk)->put($userImage, File::get($imageSource));
         }
 
         $users = [
             [
                 'name' => 'ADMIN(Superuser)',
                 'email' => 'admintc@talanta.com',
-                'password' => '123456789',
+                'password' => 'tcAdmin@shon123',
                 'user_image' => $userImage,
                 'is_active' => '1',
                 'role_name' => 'ADMINISTRATOR',
@@ -38,7 +39,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'ADMIN(Staff)',
                 'email' => 'adminStafftc@talanta.com',
-                'password' => '123456789',
+                'password' => 'tcStaff@shon123',
                 'user_image' => $userImage,
                 'is_active' => '1',
                 'role_name' => 'STAFF',

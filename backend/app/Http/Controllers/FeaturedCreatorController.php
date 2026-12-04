@@ -26,6 +26,7 @@ class FeaturedCreatorController extends Controller
     public function store(Request $request)
     {
         Gate::Authorize('create', FeaturedCreator::class);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'creator_id' => ['required', 'integer', 'exists:creators,id'],
@@ -36,7 +37,7 @@ class FeaturedCreatorController extends Controller
         ]);
 
         if ($request->hasFile('image_path')) {
-            $data['image_path'] = $request->file('image_path')->store('featured-creators-posters', 'public');
+            $data['image_path'] = $request->file('image_path')->store('featured-creators-posters', $mediaDisk);
         }
 
         $featuredCreator = FeaturedCreator::create($data);
@@ -58,6 +59,7 @@ class FeaturedCreatorController extends Controller
     public function update(Request $request, FeaturedCreator $featuredCreator)
     {
         Gate::Authorize('update', $featuredCreator);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'creator_id' => ['sometimes', 'integer', 'exists:creators,id'],
@@ -67,11 +69,17 @@ class FeaturedCreatorController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        $oldImagePath = $featuredCreator->image_path;
+
         if ($request->hasFile('image_path')) {
-            $data['image_path'] = $request->file('image_path')->store('featured-creators-posters', 'public');
+            $data['image_path'] = $request->file('image_path')->store('featured-creators-posters', $mediaDisk);
         }
 
         $featuredCreator->update($data);
+
+        if (isset($data['image_path']) && $oldImagePath && $oldImagePath !== $data['image_path']) {
+            Storage::disk($mediaDisk)->delete($oldImagePath);
+        }
 
         return response()->json($featuredCreator->refresh(), 200);
     }
@@ -82,16 +90,13 @@ class FeaturedCreatorController extends Controller
     public function destroy(Request $request, FeaturedCreator $featuredCreator)
     {
         Gate::Authorize('delete', $featuredCreator);
+        $mediaDisk = config('filesystems.media_disk');
 
-        try {
-            if ($featuredCreator->poster_path && Storage::disk('public')->exists($featuredCreator->image_path)) {
-                Storage::disk('public')->delete($featuredCreator->image_path);
-            }
-
-            $featuredCreator->delete();
-        } catch (\Exception $e) {
-            return response()->json($e->getMessage(), 500);
+        if ($featuredCreator->image_path) {
+            Storage::disk($mediaDisk)->delete($featuredCreator->image_path);
         }
+
+        $featuredCreator->delete();
 
         return response()->noContent();
     }

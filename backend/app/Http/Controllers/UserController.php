@@ -21,6 +21,7 @@ class UserController extends Controller
     public function store(Request $request)
     {
         Gate::authorize('create', User::class);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -33,7 +34,7 @@ class UserController extends Controller
         ]);
 
         if ($request->hasFile('user_image')) {
-            $data['user_image'] = $request->file('user_image')->store('user-images', 'public');
+            $data['user_image'] = $request->file('user_image')->store('user-images', $mediaDisk);
         }
 
         $user = User::create($data);
@@ -51,6 +52,7 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         Gate::authorize('update', $user);
+        $mediaDisk = config('filesystems.media_disk');
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
@@ -71,14 +73,17 @@ class UserController extends Controller
             unset($data['password']);
         }
 
+        $oldImagePath = $user->user_image;
+
         if ($request->hasFile('user_image')) {
-            if ($user->user_image) {
-                Storage::disk('public')->delete($user->user_image);
-            }
-            $data['user_image'] = $request->file('user_image')->store('user-images', 'public');
+            $data['user_image'] = $request->file('user_image')->store('user-images', $mediaDisk);
         }
 
         $user->update($data);
+
+        if (isset($data['user_image']) && $oldImagePath && $oldImagePath !== $data['user_image']) {
+            Storage::disk($mediaDisk)->delete($oldImagePath);
+        }
 
         return $user->load('role');
     }
@@ -86,11 +91,16 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         Gate::authorize('delete', $user);
+        $imagePath = $user->user_image;
 
         try {
             $user->delete();
         } catch (QueryException $e) {
             return response()->json(['message' => 'User has linked records. Deactivate instead.'], 409);
+        }
+
+        if ($imagePath) {
+            Storage::disk(config('filesystems.media_disk'))->delete($imagePath);
         }
 
         return response()->noContent();
