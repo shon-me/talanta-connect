@@ -22,7 +22,7 @@ const headers = {
 
 const http = axios.create({
   baseURL: BASE_URL,
-  timeout: 10000,
+  timeout: 100000,
   withCredentials: false, // send the session cookie
   withXSRFToken: false, // send the XSRF-TOKEN cookie as a header
   headers,
