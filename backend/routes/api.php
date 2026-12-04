@@ -46,6 +46,8 @@ Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'
 Route::post('/email/resend', [ResendVerificationController::class, 'resend'])
     ->middleware('throttle:6,1');
 
+Route::get('/health', fn () => response()->json(['status' => 'ok']));
+
 // protected routes.(can be accessed only when logged in);
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/me', [AuthController::class, 'userInfo']);
