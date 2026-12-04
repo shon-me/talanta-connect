@@ -3,13 +3,16 @@ import { camelizeKeys, snakeKeys } from "@/utils/case";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "";
 const API_ORIGIN = new URL(BASE_URL || window.location.origin, window.location.origin).origin;
+const ASSET_BASE_URL = import.meta.env.VITE_ASSET_URL || "";
 export const USE_MOCK = !BASE_URL;
 
 export const assetUrl = (path) => {
   if (!path) return ''
   if (/^(https?:)?\/\//.test(path)) return path
   const assetPath = path.replace(/^\/+/, '').replace(/^storage\//, '')
-  return new URL(`/storage/${assetPath}`, API_ORIGIN).toString()
+  return ASSET_BASE_URL
+    ? new URL(assetPath, `${ASSET_BASE_URL.replace(/\/+$/, '')}/`).toString()
+    : new URL(`/storage/${assetPath}`, API_ORIGIN).toString()
 }
 
 const headers = {
