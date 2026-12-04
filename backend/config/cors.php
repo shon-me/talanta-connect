@@ -19,7 +19,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['http://localhost:5173', 'http://localhost:62165'],
+    'allowed_origins' => ['http://localhost:5173', 'https://talanta-connect.ngetichgershon.workers.dev'],
 
     'allowed_origins_patterns' => [],
 
