@@ -1,25 +1,35 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ConfirmDialog from '@/components/dashboard/ConfirmDialog.vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
-import { useAsyncData } from '@/composables/useAsyncData'
+import { usePagination } from '@/composables/usePagination'
 import { deactivateUser, fetchUsers } from '@/services/adminService'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const search = ref('')
-const { data, loading, error, reload } = useAsyncData(() => fetchUsers(), { items: [], total: 0 })
+const {
+  items: users,
+  currentPage,
+  total,
+  loading,
+  error,
+  load,
+} = usePagination(({ page }) => fetchUsers({ page }), { limit: 20 })
 const { busy, run } = useAction()
 const target = ref(null)
 const confirmOpen = ref(false)
-const shown = computed(() => data.value.items.filter((user) =>
+const shown = computed(() => users.value.filter((user) =>
   `${user.name} ${user.email} ${user.roleName}`.toLowerCase().includes(search.value.trim().toLowerCase()),
 ))
+
+onMounted(() => load())
 
 async function confirmDeactivate() {
   const user = target.value
@@ -29,10 +39,14 @@ async function confirmDeactivate() {
     confirmOpen.value = false
   }
 }
+
+function reload() {
+  return load(currentPage.value)
+}
 </script>
 
 <template>
-  <PageHeader title="User accounts" :lead="`${data.total} accounts on the platform. Staff can review accounts; Administrators can deactivate them.`" />
+  <PageHeader title="User accounts" :lead="`${total} accounts on the platform. Staff can review accounts; Administrators can deactivate them.`" />
   <LoadState :loading="loading" :error="error" @retry="reload">
     <DashCard>
       <div class="dash-toolbar">
@@ -56,6 +70,13 @@ async function confirmDeactivate() {
         </table>
       </div>
       <EmptyState v-else icon="mdi-account-search-outline" title="No accounts found" />
+      <PaginationControls
+        :current-page="currentPage"
+        :total="total"
+        :limit="20"
+        :loading="loading"
+        @update:current-page="load"
+      />
     </DashCard>
   </LoadState>
   <ConfirmDialog

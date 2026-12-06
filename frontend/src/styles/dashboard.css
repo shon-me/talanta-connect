@@ -169,7 +169,9 @@
   padding: clamp(1.25rem, 3vw, 1.75rem);
   border-radius: 0.6rem;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(10, 47, 56, 0.06), 0 8px 24px rgba(10, 47, 56, 0.06);
+  box-shadow:
+    0 1px 2px rgba(10, 47, 56, 0.06),
+    0 8px 24px rgba(10, 47, 56, 0.06);
 }
 
 .dash-card__head {
@@ -259,17 +261,27 @@
   padding: 1.25rem 1.5rem;
   border-radius: 0.6rem;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(10, 47, 56, 0.06), 0 8px 24px rgba(10, 47, 56, 0.06);
+  box-shadow:
+    0 1px 2px rgba(10, 47, 56, 0.06),
+    0 8px 24px rgba(10, 47, 56, 0.06);
 }
 
 .dash-stat__icon {
   margin-bottom: 0.75rem;
 }
 
-.dash-stat__icon--0 { color: rgb(var(--v-theme-primary)); }
-.dash-stat__icon--1 { color: rgb(var(--v-theme-secondary)); }
-.dash-stat__icon--2 { color: rgb(var(--v-theme-accent3)); }
-.dash-stat__icon--3 { color: rgb(var(--v-theme-accent1)); }
+.dash-stat__icon--0 {
+  color: rgb(var(--v-theme-primary));
+}
+.dash-stat__icon--1 {
+  color: rgb(var(--v-theme-secondary));
+}
+.dash-stat__icon--2 {
+  color: rgb(var(--v-theme-accent3));
+}
+.dash-stat__icon--3 {
+  color: rgb(var(--v-theme-accent1));
+}
 
 .dash-stat__label,
 .dash-stat__hint {
@@ -482,9 +494,15 @@
   border-radius: 50%;
 }
 
-.dash-legend__dot--a { background: rgb(var(--v-theme-primary)); }
-.dash-legend__dot--b { background: rgb(var(--v-theme-secondary)); }
-.dash-legend__dot--c { background: rgb(var(--v-theme-accent3)); }
+.dash-legend__dot--a {
+  background: rgb(var(--v-theme-primary));
+}
+.dash-legend__dot--b {
+  background: rgb(var(--v-theme-secondary));
+}
+.dash-legend__dot--c {
+  background: rgb(var(--v-theme-accent3));
+}
 
 .dash-spark {
   width: 100%;
@@ -821,4 +839,40 @@
 /* The payments tabs are in a window that slides. Do not clip the card shadows at rest. */
 .dash-window.v-window {
   overflow: visible;
+}
+
+.dash-pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.dash-pagination button {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid rgba(10, 47, 56, 0.2);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--tc-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dash-pagination button:not(:disabled):hover {
+  background: rgba(10, 47, 56, 0.05);
+}
+
+.dash-pagination button:focus-visible {
+  outline: 3px solid rgb(var(--v-theme-accent2));
+  outline-offset: 2px;
+}
+
+.dash-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dash-pagination .page-info {
+  white-space: nowrap;
 }

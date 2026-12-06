@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
@@ -13,6 +14,16 @@ import { formatDate, formatMoney } from '@/utils/format'
 const { data, loading, error, reload } = useAsyncData(fetchCreatorCollaborations, null)
 const { busy, run } = useAction()
 const working = ref(null)
+const brandsPage = ref(1)
+const pageSize = 20
+const visibleBrands = computed(() => data.value?.brands.slice(
+  (brandsPage.value - 1) * pageSize,
+  brandsPage.value * pageSize,
+) ?? [])
+
+watch(() => data.value?.brands.length, () => {
+  brandsPage.value = 1
+})
 
 async function answer(invite, decision) {
   working.value = `${invite.id}-${decision}`
@@ -62,7 +73,7 @@ async function markFinished(proposal) {
               <tr><th>Brand</th><th>Campaign</th><th>Since</th><th class="dash-table__num">Amount</th><th>Status</th><th>Action</th></tr>
             </thead>
             <tbody>
-              <tr v-for="b in data.brands" :key="b.id">
+              <tr v-for="b in visibleBrands" :key="b.id">
                 <td>
                   <router-link :to="`/brand/${b.slug}`" class="dash-link">{{ b.name }}</router-link>
                   <span class="dash-table__sub">{{ b.category }}</span>
@@ -89,6 +100,13 @@ async function markFinished(proposal) {
           </table>
         </div>
         <EmptyState v-else title="No accepted proposals" text="Accepted proposals appear here." />
+        <PaginationControls
+          :current-page="brandsPage"
+          :total="data.brands.length"
+          :limit="pageSize"
+          :loading="loading"
+          @update:current-page="brandsPage = $event"
+        />
       </DashCard>
     </template>
   </LoadState>
