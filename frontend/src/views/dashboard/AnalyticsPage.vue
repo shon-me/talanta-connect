@@ -1,8 +1,9 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatCard from '@/components/dashboard/StatCard.vue'
 import { useAsyncData } from '@/composables/useAsyncData'
 import { fetchAnalytics } from '@/services/dashboardService' // BACKEND: analytics (see service)
@@ -12,6 +13,12 @@ import { formatMoney } from '@/utils/format'
 const auth = useAuthStore()
 const isBrand = computed(() => auth.role === 'brand')
 const { data, loading, error, reload } = useAsyncData(() => fetchAnalytics(auth.role), null)
+const partnersPage = ref(1)
+const pageSize = 20
+const visiblePartners = computed(() => data.value?.partners.slice(
+  (partnersPage.value - 1) * pageSize,
+  partnersPage.value * pageSize,
+) ?? [])
 
 // Same numbers, wording for each role
 const words = computed(() =>
@@ -72,7 +79,7 @@ const percent = (count, list) => Math.round((count / (list.reduce((sum, item) =>
               <tr><th>{{ words.partner }}</th><th>Jobs</th><th class="dash-table__num">Amount</th></tr>
             </thead>
             <tbody>
-              <tr v-for="partner in data.partners" :key="partner.name">
+              <tr v-for="partner in visiblePartners" :key="partner.name">
                 <td>{{ partner.name }}</td>
                 <td>{{ partner.jobs }}</td>
                 <td class="dash-table__num">{{ formatMoney(partner.amount) }}</td>
@@ -80,6 +87,13 @@ const percent = (count, list) => Math.round((count / (list.reduce((sum, item) =>
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          :current-page="partnersPage"
+          :total="data.partners.length"
+          :limit="pageSize"
+          :loading="loading"
+          @update:current-page="partnersPage = $event"
+        />
       </DashCard>
     </template>
   </LoadState>

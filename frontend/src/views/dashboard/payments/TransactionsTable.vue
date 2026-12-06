@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useStableDashboardPanel } from '@/composables/useStableDashboardPanel'
 import { formatDate, formatMoney } from '@/utils/format'
@@ -12,6 +13,8 @@ const props = defineProps({
 
 const query = ref('')
 const status = ref('all')
+const currentPage = ref(1)
+const pageSize = 20
 const resultsPanel = ref(null)
 
 const rows = computed(() => {
@@ -22,7 +25,15 @@ const rows = computed(() => {
       (!word || `${t.description} ${t.counterparty} ${t.reference}`.toLowerCase().includes(word)),
   )
 })
+const pageRows = computed(() => rows.value.slice(
+  (currentPage.value - 1) * pageSize,
+  currentPage.value * pageSize,
+))
 const resultsStyle = useStableDashboardPanel(resultsPanel, rows)
+
+watch([query, status], () => {
+  currentPage.value = 1
+})
 
 </script>
 
@@ -47,7 +58,7 @@ const resultsStyle = useStableDashboardPanel(resultsPanel, rows)
             </tr>
           </thead>
           <tbody>
-            <tr v-for="t in rows" :key="t.id">
+            <tr v-for="t in pageRows" :key="t.id">
               <td>{{ formatDate(t.date) }}</td>
               <td>
                 {{ t.description }}
@@ -62,6 +73,12 @@ const resultsStyle = useStableDashboardPanel(resultsPanel, rows)
         </table>
       </div>
       <EmptyState v-else title="No payments match" text="Try another search or filter." />
+      <PaginationControls
+        :current-page="currentPage"
+        :total="rows.length"
+        :limit="pageSize"
+        @update:current-page="currentPage = $event"
+      />
     </div>
   </DashCard>
 </template>

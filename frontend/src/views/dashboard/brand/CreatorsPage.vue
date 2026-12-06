@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
 import { useAsyncData } from '@/composables/useAsyncData'
@@ -13,6 +14,16 @@ import { formatDate, formatMoney, formatRelative } from '@/utils/format'
 const { data, loading, error, reload } = useAsyncData(fetchBrandCollaborations, null)
 const { busy, run } = useAction()
 const working = ref(null)
+const creatorsPage = ref(1)
+const pageSize = 20
+const visibleCreators = computed(() => data.value?.creators.slice(
+  (creatorsPage.value - 1) * pageSize,
+  creatorsPage.value * pageSize,
+) ?? [])
+
+watch(() => data.value?.creators.length, () => {
+  creatorsPage.value = 1
+})
 
 async function answer(request, decision) {
   working.value = `${request.id}-${decision}`
@@ -65,7 +76,7 @@ async function approveCompletion(proposal) {
               <tr><th>Creator</th><th>Campaign</th><th>Since</th><th class="dash-table__num">Amount</th><th>Status</th><th>Action</th></tr>
             </thead>
             <tbody>
-              <tr v-for="c in data.creators" :key="c.id">
+              <tr v-for="c in visibleCreators" :key="c.id">
                 <td>
                   <router-link :to="`/creator/${c.slug}`" class="dash-link">{{ c.name }}</router-link>
                   <span class="dash-table__sub">{{ c.craft }}</span>
@@ -91,6 +102,13 @@ async function approveCompletion(proposal) {
           </table>
         </div>
         <EmptyState v-else title="No accepted proposals" text="Accepted proposals appear here." />
+        <PaginationControls
+          :current-page="creatorsPage"
+          :total="data.creators.length"
+          :limit="pageSize"
+          :loading="loading"
+          @update:current-page="creatorsPage = $event"
+        />
       </DashCard>
     </template>
   </LoadState>

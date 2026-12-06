@@ -1,7 +1,9 @@
 <script setup>
+import { ref } from 'vue'
 import DashCard from '@/components/dashboard/DashCard.vue'
 import LoadState from '@/components/dashboard/LoadState.vue'
 import PageHeader from '@/components/dashboard/PageHeader.vue'
+import PaginationControls from '@/components/dashboard/PaginationControls.vue'
 import StatCard from '@/components/dashboard/StatCard.vue'
 import StatusChip from '@/components/dashboard/StatusChip.vue'
 import { useAction } from '@/composables/useAction'
@@ -9,9 +11,24 @@ import { useAsyncData } from '@/composables/useAsyncData'
 import { fetchSystemAnalysis, updateCampaignStatus } from '@/services/adminService'
 import { useAuthStore } from '@/stores/auth'
 
-const { data, loading, error, reload } = useAsyncData(fetchSystemAnalysis, null)
+const transactionsPage = ref(1)
+const campaignsPage = ref(1)
+const { data, loading, error, reload } = useAsyncData(
+  () => fetchSystemAnalysis({ transactionsPage: transactionsPage.value, campaignsPage: campaignsPage.value }),
+  null,
+)
 const auth = useAuthStore()
 const { busy, run } = useAction()
+
+async function setTransactionsPage(page) {
+  transactionsPage.value = page
+  await reload()
+}
+
+async function setCampaignsPage(page) {
+  campaignsPage.value = page
+  await reload()
+}
 
 async function changeCampaignStatus(campaign, status) {
   const { ok } = await run(() => updateCampaignStatus(campaign.id, status), `Campaign marked ${status}.`)
@@ -39,6 +56,13 @@ async function changeCampaignStatus(campaign, status) {
               </tr>
             </tbody>
           </table>
+          <PaginationControls
+            :current-page="transactionsPage"
+            :total="data.transactionsTotal"
+            :limit="20"
+            :loading="loading"
+            @update:current-page="setTransactionsPage"
+          />
         </div>
         <p v-else class="dash-note">There are no transactions yet.</p>
       </DashCard>
@@ -58,6 +82,13 @@ async function changeCampaignStatus(campaign, status) {
               </tr>
             </tbody>
           </table>
+          <PaginationControls
+            :current-page="campaignsPage"
+            :total="data.campaignsTotal"
+            :limit="20"
+            :loading="loading"
+            @update:current-page="setCampaignsPage"
+          />
         </div>
         <p v-else class="dash-note">There are no campaigns yet.</p>
       </DashCard>

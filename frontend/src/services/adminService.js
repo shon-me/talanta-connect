@@ -165,11 +165,11 @@ async function saveFeaturedItems(endpoint, idField, selectedIds, existingItems) 
   ))
 }
 
-export async function fetchSystemAnalysis() {
+export async function fetchSystemAnalysis({ transactionsPage = 1, campaignsPage = 1 } = {}) {
   const [users, transactions, campaigns] = await Promise.all([
     getCamel('/users?page=1'),
-    getCamel('/transactions?page=1&per_page=10'),
-    getCamel('/campaings?page=1&per_page=10'),
+    getCamel(`/transactions?page=${transactionsPage}&per_page=20`),
+    getCamel(`/campaings?page=${campaignsPage}&per_page=20`),
   ])
   return {
     kpis: [
@@ -177,7 +177,8 @@ export async function fetchSystemAnalysis() {
       { key: 'transactions', label: 'Transactions', value: transactions.total, delta: 'All platform transactions', icon: 'mdi-cash-multiple' },
       { key: 'campaigns', label: 'Campaigns', value: campaigns.total, delta: 'All campaigns', icon: 'mdi-bullhorn-outline' },
     ],
-    recentTransactions: transactions.data.slice(0, 5),
+    recentTransactions: transactions.data,
+    transactionsTotal: transactions.total,
     campaigns: campaigns.data.map((campaign) => ({
       id: campaign.publicId,
       title: campaign.title,
@@ -185,5 +186,6 @@ export async function fetchSystemAnalysis() {
       status: campaign.status,
       budget: campaign.budget,
     })),
+    campaignsTotal: campaigns.total,
   }
 }
